@@ -1,0 +1,258 @@
+<script type="text/javascript">
+  RED.nodes.registerType("nr-connect-notify", {
+    category: "network",
+    color: "#e6625d",
+    defaults: {
+      name: { value: "" },
+      title: { value: "Node-RED Alert" },
+      titleType: { value: "str" },
+      body: { value: "payload" },
+      bodyType: { value: "msg" },
+      pageId: { value: "" },
+      target: { value: "all" },
+      emails: {
+        value: "",
+        validate: function (v) {
+          var target = $("#node-input-target").length
+            ? $("#node-input-target").val()
+            : this.target || "all";
+          if (target !== "emails") return true;
+          return String(v || "")
+            .split(/[,;\n]+/)
+            .some(function (entry) {
+              return entry.trim().length > 0;
+            });
+        }
+      },
+      url: { value: "" },
+      tag: { value: "" },
+      urgency: { value: "normal" },
+      requireInteraction: { value: false }
+    },
+    inputs: 1,
+    outputs: 1,
+    icon: "font-awesome/fa-bell",
+    align: "right",
+    paletteLabel: "nrc notify",
+    label: function () {
+      return this.name || "nrc notify";
+    },
+    labelStyle: function () {
+      return this.name ? "node_label_italic" : "";
+    },
+    oneditprepare: function () {
+      var savedPageId = this.pageId || "";
+
+      $("#node-input-title").typedInput({
+        default: "str",
+        types: ["str", "msg", "flow", "global"],
+        typeField: "#node-input-titleType"
+      });
+
+      $("#node-input-body").typedInput({
+        default: "msg",
+        types: ["msg", "str", "flow", "global"],
+        typeField: "#node-input-bodyType"
+      });
+
+      function updateTargetVisibility() {
+        var target = $("#node-input-target").val();
+        var isEmails = target === "emails";
+        $("#node-row-emails").toggle(isEmails);
+        if (!isEmails) {
+          $("#node-input-emails").toggleClass("input-error", false);
+        } else {
+          var hasEmail = String($("#node-input-emails").val() || "")
+            .split(/[,;\n]+/)
+            .some(function (entry) {
+              return entry.trim().length > 0;
+            });
+          $("#node-input-emails").toggleClass("input-error", !hasEmail);
+        }
+      }
+      $("#node-input-target").on("change", updateTargetVisibility);
+      $("#node-input-emails")
+        .on("input", updateTargetVisibility)
+        .on("change", updateTargetVisibility);
+      updateTargetVisibility();
+
+      var hasAdvancedValues = Boolean(
+        (this.url && String(this.url).trim()) ||
+        (this.tag && String(this.tag).trim()) ||
+        (this.urgency && this.urgency !== "normal") ||
+        this.requireInteraction
+      );
+      var advancedExpanded = hasAdvancedValues;
+
+      function updateAdvancedSection() {
+        $("#node-notify-advanced-section").toggle(advancedExpanded);
+        $("#node-notify-advanced-icon")
+          .toggleClass("fa-caret-down", advancedExpanded)
+          .toggleClass("fa-caret-right", !advancedExpanded);
+        $("#node-notify-advanced-toggle").attr(
+          "aria-expanded",
+          advancedExpanded ? "true" : "false"
+        );
+      }
+
+      $("#node-notify-advanced-toggle").on("click", function (e) {
+        if (e && typeof e.preventDefault === "function") e.preventDefault();
+        advancedExpanded = !advancedExpanded;
+        updateAdvancedSection();
+      });
+      updateAdvancedSection();
+
+      var $pageSelect = $("#node-input-pageId");
+      var $pageHint = $("#node-notify-page-hint");
+      $.getJSON("nr-connect/status")
+        .done(function (status) {
+          $pageSelect.empty();
+          $pageSelect.append(
+            $("<option></option>").val("").text("Any page (no page restriction)")
+          );
+          var pages = Array.isArray(status && status.pages) ? status.pages : [];
+          var foundSaved = savedPageId === "";
+          var addedCount = 0;
+          pages.forEach(function (p) {
+            if (!p || !p.id) return;
+            if (p.id === savedPageId) foundSaved = true;
+            var label = (p.name || "Untitled Page") + " (" + (p.path || "/") + ")";
+            $pageSelect.append($("<option></option>").val(p.id).text(label));
+            addedCount += 1;
+          });
+          if (savedPageId && !foundSaved) {
+            $pageSelect.append(
+              $("<option></option>").val(savedPageId).text("Page ID: " + savedPageId)
+            );
+          }
+          $pageSelect.val(savedPageId);
+          if (addedCount > 0) {
+            $pageHint.text(
+              "Optional: restricts delivery to users who can view this page and opens it on click."
+            );
+          } else {
+            $pageHint.text(
+              "No Dashboard 2.0 pages synced yet. Deploy a Dashboard 2.0 page to scope alerts by page."
+            );
+          }
+        })
+        .fail(function () {
+          if (savedPageId && $pageSelect.find("option[value='" + savedPageId + "']").length === 0) {
+            $pageSelect.append(
+              $("<option></option>").val(savedPageId).text("Page ID: " + savedPageId)
+            );
+          }
+          $pageSelect.val(savedPageId);
+          $pageHint.text(
+            "Could not load Dashboard 2.0 pages (NR Connect may be offline)."
+          );
+        });
+    }
+  });
+</script>
+
+<script type="text/html" data-template-name="nr-connect-notify">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-input-name" placeholder="Name" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-title"><i class="fa fa-header"></i> Title</label>
+    <input type="text" id="node-input-title" placeholder="Node-RED Alert (or msg.topic)" />
+    <input type="hidden" id="node-input-titleType" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-body"><i class="fa fa-comment"></i> Body</label>
+    <input type="text" id="node-input-body" placeholder="Notification message" />
+    <input type="hidden" id="node-input-bodyType" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-target"><i class="fa fa-users"></i> Recipients</label>
+    <select id="node-input-target" style="width: 70%;">
+      <option value="all">All instance members</option>
+      <option value="admins">Admins &amp; owner only</option>
+      <option value="emails">Specific emails</option>
+    </select>
+  </div>
+  <div class="form-row" id="node-row-emails">
+    <label for="node-input-emails"><i class="fa fa-envelope"></i> Emails</label>
+    <input type="text" id="node-input-emails" placeholder="alice@example.com, bob@example.com" />
+    <div style="margin-left: 105px; margin-top: 4px; font-size: 0.85em; opacity: 0.8;">
+      Separate multiple addresses with commas or semicolons.
+    </div>
+  </div>
+  <div class="form-row">
+    <label for="node-input-pageId"><i class="fa fa-window-maximize"></i> Page Scope</label>
+    <select id="node-input-pageId" style="width: 70%;">
+      <option value="">Any page (no page restriction)</option>
+    </select>
+    <div id="node-notify-page-hint" style="margin-left: 105px; margin-top: 4px; font-size: 0.85em; opacity: 0.8;">
+      Optional: restricts delivery to users who can view this page and opens it on click.
+    </div>
+  </div>
+
+  <div class="form-row" style="margin-top: 12px; border-top: 1px solid var(--red-ui-secondary-border-color, #ddd); padding-top: 8px;">
+    <a href="#" id="node-notify-advanced-toggle" aria-expanded="false" style="text-decoration: none; font-weight: 600;">
+      <i id="node-notify-advanced-icon" class="fa fa-caret-right" style="width: 12px;"></i>
+      Advanced options
+    </a>
+  </div>
+  <div id="node-notify-advanced-section" style="display: none;">
+    <div class="form-row">
+      <label for="node-input-url"><i class="fa fa-link"></i> Click URL</label>
+      <input type="text" id="node-input-url" placeholder="/dashboard/hvac (defaults to Page Scope)" />
+      <div style="margin-left: 105px; margin-top: 4px; font-size: 0.85em; opacity: 0.8;">
+        Dashboard path to open when the notification is clicked.
+      </div>
+    </div>
+    <div class="form-row">
+      <label for="node-input-tag"><i class="fa fa-bookmark"></i> Replace Tag</label>
+      <input type="text" id="node-input-tag" placeholder="e.g. hvac-alarm (optional)" />
+      <div style="margin-left: 105px; margin-top: 4px; font-size: 0.85em; opacity: 0.8;">
+        New alerts with the same tag replace older unread alerts instead of stacking.
+      </div>
+    </div>
+    <div class="form-row">
+      <label for="node-input-urgency"><i class="fa fa-bolt"></i> Urgency</label>
+      <select id="node-input-urgency" style="width: 70%;">
+        <option value="normal">Normal (default)</option>
+        <option value="high">High (deliver immediately)</option>
+        <option value="low">Low (battery-friendly)</option>
+        <option value="very-low">Very Low (background only)</option>
+      </select>
+    </div>
+    <div class="form-row">
+      <label>&nbsp;</label>
+      <input type="checkbox" id="node-input-requireInteraction" style="display:inline-block; width:auto; vertical-align:top;" />
+      <label for="node-input-requireInteraction" style="width:70%;">Require user click/dismissal</label>
+      <div style="margin-left: 105px; margin-top: 2px; font-size: 0.85em; opacity: 0.8;">
+        Keeps the notification on screen until dismissed (where supported by the browser/OS).
+      </div>
+    </div>
+  </div>
+</script>
+
+<script type="text/html" data-help-name="nr-connect-notify">
+  <p>Sends a browser push notification to subscribed Dashboard 2.0 users via NR Connect.</p>
+  <h3>Details</h3>
+  <p>Uses the active NR Connect connection from runtime settings—no push credentials or secrets are stored in <code>flows.json</code>. Users must enable push notifications via the <b>nrc profile</b> widget to receive alerts.</p>
+  <p><b>Recipients</b> and <b>Page Scope</b> both apply: a user must match the selected recipient group <i>and</i> have permission to view the chosen Dashboard 2.0 page (if set). Clicking the notification opens <b>Click URL</b>, or falls back to the selected <b>Page Scope</b>.</p>
+  <h3>Inputs</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">string | object</span></dt>
+    <dd>Default notification body when <b>Body</b> is set to <code>msg.payload</code>. Objects are JSON-serialized.</dd>
+    <dt class="optional">topic <span class="property-type">string</span></dt>
+    <dd>Fallback notification title if the configured <b>Title</b> evaluates to empty.</dd>
+    <dt class="optional">pageId <span class="property-type">string</span></dt>
+    <dd>Overrides the configured <b>Page Scope</b> for this message.</dd>
+    <dt class="optional">recipients <span class="property-type">string | string[]</span></dt>
+    <dd>Comma/semicolon-separated emails or array of emails. Automatically targets those emails unless <code>msg.notification.target</code> is explicitly set.</dd>
+    <dt class="optional">notification <span class="property-type">object</span></dt>
+    <dd>Per-message overrides (highest priority): <code>{ title, body, pageId, url, tag, icon, image, target, emails, recipients, requireInteraction, urgency, ttlSeconds, data }</code>.</dd>
+  </dl>
+  <h3>Outputs</h3>
+  <dl class="message-properties">
+    <dt>pushResult <span class="property-type">object</span></dt>
+    <dd>Delivery summary returned by the portal: <code>{ ok, sentCount, failedCount, removedCount, targetedUsersCount }</code>.</dd>
+  </dl>
+</script>

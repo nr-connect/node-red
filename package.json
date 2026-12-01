@@ -1,0 +1,88 @@
+{
+  "name": "@nr-connect/node-red",
+  "version": "1.0.4",
+  "description": "Zero-config remote access, FlowFuse Dashboard 2.0 multi-user authentication & page-level RBAC, public webhooks, and push notifications for Node-RED",
+  "author": "NR Connect <support@nr-connect.com> (https://app.nr-connect.com)",
+  "homepage": "https://app.nr-connect.com/docs",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/nr-connect/node-red.git"
+  },
+  "bugs": {
+    "url": "https://github.com/nr-connect/community/issues",
+    "email": "support@nr-connect.com"
+  },
+  "main": "index.js",
+  "files": [
+    "examples/",
+    "index.js",
+    "index.html",
+    "lib/",
+    "nodes/",
+    "resources/",
+    "ui/"
+  ],
+  "scripts": {
+    "build:ui": "vite build",
+    "test:node": "node --test test/plugin.test.js test/nodes.test.js test/lib-edge-cases.test.js test/status-and-sync.test.js test/runtime-smoke.test.js test/runtime-e2e.test.js",
+    "test:ui": "vitest run",
+    "test": "npm run test:node && npm run test:ui",
+    "prepublishOnly": "npm run build:ui && npm test"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "keywords": [
+    "node-red",
+    "node-red-plugin",
+    "node-red-remote-access",
+    "nr-connect",
+    "remote-access",
+    "dashboard-2",
+    "dashboard-2-auth",
+    "node-red-dashboard-2",
+    "@flowfuse/node-red-dashboard",
+    "flowfuse",
+    "dashboard",
+    "authentication",
+    "auth",
+    "rbac",
+    "multi-user",
+    "permissions",
+    "security",
+    "webhook",
+    "notifications",
+    "push-notifications",
+    "web-push",
+    "iiot"
+  ],
+  "node-red": {
+    "version": ">=3.0.0",
+    "plugins": {
+      "nr-connect": "index.js"
+    },
+    "nodes": {
+      "nr-connect-notify": "nodes/nr-connect-notify.js",
+      "ui-nr-connect-profile": "nodes/ui-nr-connect-profile.js"
+    }
+  },
+  "node-red-dashboard-2": {
+    "version": "1.0.0",
+    "widgets": {
+      "ui-nr-connect-profile": {
+        "output": "ui-nr-connect-profile.umd.js",
+        "component": "UINrConnectProfile"
+      }
+    }
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "license": "MIT",
+  "devDependencies": {
+    "@vue/test-utils": "^2.6.0",
+    "happy-dom": "^21.0.4",
+    "node-red-node-test-helper": "^0.3.6",
+    "vitest": "^3.2.7"
+  }
+}

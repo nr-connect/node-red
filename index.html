@@ -1,0 +1,1958 @@
+<style>
+  i.nrc-sidebar-icon,
+  i.red-ui-tab-icon.nrc-sidebar-icon {
+    display: inline-block;
+    width: 1.15em;
+    height: 1.15em;
+    vertical-align: -0.2em;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='6 2 52 60' fill='none'%3E%3Cpath d='M32 2.5 57 10.8V30C57 45.5 46.5 55.5 32 61.5 17.5 55.5 7 45.5 7 30V10.8Z' fill='%238F0000'/%3E%3Cpath d='M32 6.8 52.5 13.6V30C52.5 43 44 51.5 32 56.8 20 51.5 11.5 43 11.5 30V13.6Z' fill='%237A0000'/%3E%3Cpath d='M11.5 23V30C11.5 43 20 51.5 32 56.8Z' fill='%235E0000'/%3E%3Cpath d='M32 6.8 52.5 13.6V30C52.5 43 44 51.5 32 56.8 20 51.5 11.5 43 11.5 30V13.6Z' fill='none' stroke='%23FFFFFF' stroke-width='1.8' stroke-linejoin='round'/%3E%3Cpath d='M23 24C29 24 27 17.5 33 17.5M23 24C31 24 33 29.5 40 29.5' fill='none' stroke='%23FFFFFF' stroke-width='2.4' stroke-linecap='round'/%3E%3Cg fill='%238F0000' stroke='%23FFFFFF' stroke-width='2.4'%3E%3Crect x='11.5' y='21' width='11.5' height='6' rx='3'/%3E%3Crect x='33' y='14.5' width='15' height='6' rx='3'/%3E%3Crect x='40' y='26.5' width='9.5' height='6' rx='3'/%3E%3C/g%3E%3Cg stroke='%23FFFFFF' stroke-width='1.8'%3E%3Crect x='22.5' y='40.5' width='5.5' height='7' rx='1.6' fill='%231FB872'/%3E%3Crect x='29.5' y='34' width='6.5' height='19' rx='1.6' fill='%23F59A1B'/%3E%3Crect x='37.5' y='39.5' width='5.5' height='8' rx='1.6' fill='%233B3FC4'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat;
+  }
+
+  i.red-ui-tab-icon.nrc-sidebar-icon {
+    margin-right: 4px;
+  }
+
+  #nr-connect-sidebar {
+    box-sizing: border-box;
+    height: 100%;
+    overflow-y: auto;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--red-ui-primary-text-color, #333333);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+
+  #nr-connect-sidebar *,
+  #nr-connect-sidebar *::before,
+  #nr-connect-sidebar *::after {
+    box-sizing: border-box;
+  }
+
+  #nr-connect-sidebar .nrc-card {
+    background: var(--red-ui-secondary-background, #f7f7f7);
+    border: 1px solid var(--red-ui-secondary-border-color, #dddddd);
+    border-radius: 4px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #nr-connect-sidebar .nrc-row-between {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  #nr-connect-sidebar .nrc-section-label {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--red-ui-secondary-text-color, #666666);
+    margin: 0;
+  }
+
+  #nr-connect-sidebar .nrc-muted {
+    margin: 0;
+    font-size: 12px;
+    color: var(--red-ui-secondary-text-color, #666666);
+  }
+
+  #nr-connect-sidebar .nrc-status-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+  }
+
+  #nr-connect-sidebar .nrc-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 600;
+    border: 1px solid var(--red-ui-secondary-border-color, #cccccc);
+    background: var(--red-ui-primary-background, #ffffff);
+    width: fit-content;
+    max-width: 100%;
+    word-break: break-word;
+  }
+
+  #nr-connect-sidebar .nrc-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: 0 0 auto;
+    background: var(--red-ui-node-status-colors-grey, #888888);
+  }
+
+  #nr-connect-sidebar .nrc-pill-success {
+    border-color: var(--red-ui-border-color-success, #30a46c);
+    color: var(--red-ui-text-color-success, #1f7a4c);
+  }
+
+  #nr-connect-sidebar .nrc-pill-success .nrc-dot {
+    background: var(--red-ui-node-status-colors-green, #30a46c);
+  }
+
+  #nr-connect-sidebar .nrc-pill-warning {
+    border-color: var(--red-ui-border-color-warning, #e2a336);
+    color: var(--red-ui-text-color-warning, #9a6700);
+  }
+
+  #nr-connect-sidebar .nrc-pill-warning .nrc-dot {
+    background: var(--red-ui-node-status-colors-yellow, #e2a336);
+  }
+
+  #nr-connect-sidebar .nrc-pill-error {
+    border-color: var(--red-ui-border-color-error, #e5484d);
+    color: var(--red-ui-text-color-error, #b91c1c);
+  }
+
+  #nr-connect-sidebar .nrc-pill-error .nrc-dot {
+    background: var(--red-ui-node-status-colors-red, #e5484d);
+  }
+
+  #nr-connect-sidebar .nrc-pill-neutral {
+    border-color: var(--red-ui-secondary-border-color, #bbbbbb);
+    color: var(--red-ui-secondary-text-color, #666666);
+  }
+
+  #nr-connect-sidebar .nrc-env-banner {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: var(--red-ui-secondary-background, #f3f3f3);
+    border: 1px solid var(--red-ui-primary-border-color, #cccccc);
+    font-size: 12px;
+    color: var(--red-ui-primary-text-color, #333333);
+  }
+
+  #nr-connect-sidebar .nrc-instance-name {
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--red-ui-primary-text-color, #222222);
+    margin: 0;
+    word-break: break-word;
+  }
+
+  #nr-connect-sidebar .nrc-address-text {
+    font-family: var(--red-ui-monospace-font, monospace);
+    font-size: 12px;
+    color: var(--red-ui-secondary-text-color, #555555);
+    word-break: break-all;
+    overflow-wrap: anywhere;
+  }
+
+  #nr-connect-sidebar .nrc-actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #nr-connect-sidebar .nrc-qr-panel {
+    margin-top: 4px;
+    padding: 12px;
+    border-radius: 6px;
+    border: 1px solid var(--red-ui-secondary-border-color, #dddddd);
+    background: var(--red-ui-primary-background, #ffffff);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+  }
+
+  #nr-connect-sidebar .nrc-qr-select {
+    width: 100%;
+    min-height: 28px;
+    padding: 4px 8px;
+    border-radius: 4px;
+    border: 1px solid var(--red-ui-form-input-border-color, #cccccc);
+    background: var(--red-ui-form-input-background, #ffffff);
+    color: var(--red-ui-form-text-color, #333333);
+    font-size: 12px;
+  }
+
+  #nr-connect-sidebar .nrc-qr-frame {
+    background: #ffffff;
+    padding: 10px;
+    border-radius: 10px;
+    border: 1px solid rgba(0, 0, 0, 0.08);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.06);
+  }
+
+  #nr-connect-sidebar .nrc-qr-img {
+    display: block;
+    width: 176px;
+    height: auto;
+    aspect-ratio: 1 / 1;
+    max-width: 100%;
+  }
+
+  #nr-connect-sidebar .nrc-qr-caption {
+    margin: 0;
+    font-size: 11px;
+    color: var(--red-ui-secondary-text-color, #666666);
+    text-align: center;
+    overflow-wrap: anywhere;
+  }
+
+  #nr-connect-sidebar .nrc-qr-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+  }
+
+  #nr-connect-sidebar .red-ui-button,
+  #nr-connect-sidebar a.red-ui-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 28px;
+    min-height: 28px;
+    height: auto;
+    line-height: 1.3;
+    padding: 4px 10px;
+    border: 1px solid var(--red-ui-form-input-border-color, #cccccc);
+    border-radius: 4px;
+    text-decoration: none;
+    white-space: nowrap;
+    font-size: 12px;
+  }
+
+  #nr-connect-sidebar .red-ui-button.primary {
+    border-color: var(--red-ui-workspace-button-background-primary, #aa4444);
+    background: var(--red-ui-workspace-button-background-primary, #aa4444);
+    color: var(--red-ui-workspace-button-color-primary, #ffffff) !important;
+  }
+
+  #nr-connect-sidebar .red-ui-button.primary:not(:disabled):hover {
+    border-color: var(--red-ui-workspace-button-background-primary-hover, #883333);
+    background: var(--red-ui-workspace-button-background-primary-hover, #883333);
+    color: var(--red-ui-workspace-button-color-primary, #ffffff) !important;
+  }
+
+  #nr-connect-sidebar .red-ui-button.nrc-btn-danger {
+    color: var(--red-ui-text-color-error, #b91c1c) !important;
+    border-color: var(--red-ui-border-color-error, #e5484d);
+  }
+
+  #nr-connect-sidebar .red-ui-button.nrc-btn-icon {
+    padding: 4px 8px;
+    flex: 0 0 auto;
+  }
+
+  #nr-connect-sidebar .red-ui-button:focus-visible,
+  #nr-connect-sidebar .nrc-link:focus-visible,
+  #nr-connect-sidebar .nrc-link-btn:focus-visible,
+  #nr-connect-sidebar .nrc-textarea:focus-visible {
+    outline: 2px solid var(--red-ui-form-input-focus-color, #4d90fe);
+    outline-offset: 2px;
+  }
+
+  #nr-connect-sidebar .nrc-link {
+    color: var(--red-ui-text-color-link, #2f6f9f);
+    text-decoration: underline;
+    font-size: 12px;
+    word-break: break-word;
+  }
+
+  #nr-connect-sidebar .nrc-link-btn {
+    background: none;
+    border: none;
+    padding: 2px 0;
+    margin: 0;
+    cursor: pointer;
+    color: var(--red-ui-text-color-link, #2f6f9f);
+    text-decoration: underline;
+    font-size: 12px;
+    font-family: inherit;
+    min-height: 24px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    text-align: left;
+  }
+
+  #nr-connect-sidebar .nrc-copy-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  #nr-connect-sidebar .nrc-copy-status {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--red-ui-text-color-success, #1f7a4c);
+    opacity: 0;
+    transition: opacity 0.15s ease;
+    pointer-events: none;
+  }
+
+  #nr-connect-sidebar .nrc-copy-status.is-visible {
+    opacity: 1;
+  }
+
+  #nr-connect-sidebar .nrc-copy-status.is-error {
+    color: var(--red-ui-text-color-error, #b91c1c);
+  }
+
+  #nr-connect-sidebar .nrc-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  #nr-connect-sidebar .nrc-label {
+    font-weight: 600;
+    font-size: 13px;
+    margin: 0;
+    color: var(--red-ui-primary-text-color, #333333);
+  }
+
+  #nr-connect-sidebar .nrc-textarea {
+    width: 100%;
+    min-height: 88px;
+    resize: vertical;
+    padding: 8px;
+    border-radius: 4px;
+    border: 1px solid var(--red-ui-form-input-border-color, #cccccc);
+    background: var(--red-ui-form-input-background, #ffffff);
+    color: var(--red-ui-form-text-color, #333333);
+    font-family: var(--red-ui-monospace-font, monospace);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  #nr-connect-sidebar .nrc-textarea[aria-invalid="true"] {
+    border-color: var(--red-ui-border-color-error, #e5484d);
+  }
+
+  #nr-connect-sidebar .nrc-field-error {
+    margin: 2px 0 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--red-ui-text-color-error, #b91c1c);
+  }
+
+  #nr-connect-sidebar .nrc-secure-access-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-weight: 600;
+    font-size: 12px;
+  }
+
+  #nr-connect-sidebar .nrc-secure-access-badge.is-on {
+    color: var(--red-ui-text-color-success, #1f7a4c);
+  }
+
+  #nr-connect-sidebar .nrc-secure-access-badge.is-off {
+    color: var(--red-ui-secondary-text-color, #666666);
+  }
+
+  #nr-connect-sidebar .nrc-page-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  #nr-connect-sidebar .nrc-page-item {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    padding: 6px 8px;
+    border-radius: 3px;
+    background: var(--red-ui-primary-background, #ffffff);
+    border: 1px solid var(--red-ui-secondary-border-color, #e0e0e0);
+  }
+
+  #nr-connect-sidebar .nrc-page-name {
+    font-weight: 500;
+    font-size: 12px;
+    color: var(--red-ui-primary-text-color, #333333);
+    word-break: break-word;
+  }
+
+  #nr-connect-sidebar .nrc-page-path {
+    font-family: var(--red-ui-monospace-font, monospace);
+    font-size: 11px;
+    color: var(--red-ui-text-color-link, #2f6f9f);
+    word-break: break-all;
+  }
+
+  #nr-connect-sidebar .nrc-version-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12px;
+  }
+
+  #nr-connect-sidebar .nrc-version-meta {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  #nr-connect-sidebar .nrc-version-code {
+    font-family: var(--red-ui-monospace-font, monospace);
+    font-size: 11px;
+    color: var(--red-ui-primary-text-color, #333333);
+  }
+
+  #nr-connect-sidebar .nrc-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    border: 1px solid var(--red-ui-secondary-border-color, #cccccc);
+    background: var(--red-ui-primary-background, #ffffff);
+  }
+
+  #nr-connect-sidebar .nrc-tag-warning {
+    border-color: var(--red-ui-border-color-warning, #e2a336);
+    color: var(--red-ui-text-color-warning, #9a6700);
+  }
+
+  #nr-connect-sidebar .nrc-tag-error {
+    border-color: var(--red-ui-border-color-error, #e5484d);
+    color: var(--red-ui-text-color-error, #b91c1c);
+  }
+
+  #nr-connect-sidebar .nrc-footer {
+    margin-top: auto;
+    padding-top: 8px;
+    border-top: 1px solid var(--red-ui-secondary-border-color, #dddddd);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  #nr-connect-sidebar .nrc-footer-links {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px 14px;
+  }
+
+  #nr-connect-sidebar [hidden] {
+    display: none !important;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    #nr-connect-sidebar .fa-spin {
+      animation: none !important;
+    }
+
+    #nr-connect-sidebar .nrc-copy-status {
+      transition: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+
+    #nr-connect-sidebar .nrc-pill,
+    #nr-connect-sidebar .nrc-card,
+    #nr-connect-sidebar .nrc-page-item,
+    #nr-connect-sidebar .red-ui-button {
+      border: 1px solid CanvasText;
+    }
+
+    #nr-connect-sidebar .nrc-dot {
+      border: 1px solid CanvasText;
+      forced-color-adjust: none;
+    }
+
+    #nr-connect-sidebar .red-ui-button:focus-visible,
+    #nr-connect-sidebar .nrc-textarea:focus-visible,
+    #nr-connect-sidebar .nrc-link:focus-visible {
+      outline: 2px solid Highlight;
+    }
+
+    i.nrc-sidebar-icon,
+    i.red-ui-tab-icon.nrc-sidebar-icon {
+      forced-color-adjust: none;
+    }
+  }
+</style>
+
+<script type="text/javascript">
+  (function () {
+    "use strict";
+
+    const STATUS_TOPIC = "nr-connect/status";
+    const COPY_FEEDBACK_MS = 2000;
+    const QUICKSTART_DOCS_URL = "https://nr-connect.com/docs/quickstart";
+    const COMMUNITY_ISSUES_URL = "https://github.com/nr-connect/community/issues";
+    const STATUS_URL = "https://status.nr-connect.com";
+
+    const STRINGS = {
+      tabLabel: "NR Connect",
+      loadingText: "Checking connection status...",
+      envNote: "This connection is set by the server environment.",
+      notConnectedExplainer:
+        "Get a connection code from your NR Connect dashboard to give your team a secure address for this Node-RED.",
+      codeLabel: "Connection code",
+      codeHint: "Paste the full code generated for this instance.",
+      codePlaceholder: "Paste connection code here...",
+      codeRequiredError: "Paste your connection code before connecting.",
+      connectBtn: "Connect",
+      connectingBtn: "Connecting...",
+      useDifferentCancel: "Cancel",
+      statusNotConnected: "Not connected",
+      statusInvalid: "This code is no longer valid",
+      statusUnreachable: "Can't reach NR Connect",
+      statusFailed: "Connection failed",
+      statusReconnecting: "Reconnecting...",
+      statusConnecting: "Connecting...",
+      statusConnected: "Connected",
+      pasteNewCodeLink: "Paste a new code",
+      checkInNowTooltip: "Sync now",
+      checkInNever: "Not synced yet",
+      checkInJustNow: "Synced just now",
+      checkInLabelPrefix: "Last synced ",
+      checkInFailedToast: "Couldn't reach NR Connect right now.",
+      addressHeading: "Secure address",
+      copyBtn: "Copy",
+      copiedFeedback: "Copied",
+      copiedAnnouncement: "Copied secure address",
+      copyFailedAnnouncement: "Couldn't copy automatically",
+      openBtn: "Open",
+      qrBtn: "QR",
+      qrLoading: "Generating QR code...",
+      qrLoadFailed: "Couldn't generate QR code right now.",
+      qrTargetHome: "Instance home",
+      qrDownloadPngBtn: "Download PNG",
+      qrDownloadSvgBtn: "SVG",
+      qrScanHint: "Scan to open and sign in",
+      qrDownloadFailedToast: "Couldn't download QR code image.",
+      secureAccessHeading: "Require secure access",
+      secureAccessOn: "On",
+      secureAccessOff: "Off",
+      secureAccessChangeLink: "Change in NR Connect",
+      pagesHeading: "Dashboard pages",
+      pagesEmpty: "No dashboard pages found yet.",
+      pagesHint:
+        "Pages are shared automatically when you deploy. Manage who can see them in NR Connect.",
+      manageLink: "Manage in NR Connect",
+      useDifferentCodeBtn: "Use a different code",
+      disconnectBtn: "Disconnect",
+      disconnectingBtn: "Disconnecting...",
+      confirmDisconnectTitle: "Disconnect from NR Connect?",
+      confirmDisconnectBody:
+        "Your team won't be able to reach this Node-RED through NR Connect until you connect again.",
+      confirmReplaceTitle: "Use a different connection code?",
+      confirmReplaceBody:
+        "This will replace your current connection with a new code.",
+      confirmSelfLockoutWarning:
+        "You're using Node-RED through your secure address. Disconnecting will close this page, and you'll need local network access to get back in.",
+      confirmCancel: "Cancel",
+      confirmDisconnectProceed: "Disconnect",
+      confirmReplaceProceed: "Continue",
+      disconnectedToast: "Disconnected from NR Connect.",
+      versionsHeading: "Versions & updates",
+      pluginVersionLabel: "Plugin",
+      connectorVersionLabel: "Connector",
+      connectorSourceSystem: "Host-installed",
+      updateAvailableTag: "Update available",
+      updateRequiredTag: "Update required",
+      pluginUpdateGuidePalette:
+        "Update in Menu -> Manage palette, then restart Node-RED.",
+      pluginUpdateGuideEnv:
+        "Update the container image or runtime package, then restart Node-RED.",
+      connectorUpdateBtn: "Update connector",
+      connectorUpdatingBtn: "Updating...",
+      connectorSystemUpdateRequiredNote:
+        "Installed on the host. Update the host package or container image, then restart Node-RED.",
+      connectorSystemUpdateAvailableNote:
+        "Installed on the host. Update the host package or container image to upgrade.",
+      connectorUpdatedToast: "Connector updated.",
+      connectorUpdateFailedToast: "Couldn't update the connector right now.",
+      supportLink: "Support & docs",
+      setupGuideLink: "Setup guide",
+      reportIssueLink: "Report an issue",
+      statusLink: "System status",
+      copyDiagnosticsBtn: "Copy diagnostics",
+      copiedDiagnosticsToast: "Redacted diagnostics copied to clipboard.",
+      copyDiagnosticsFailedToast: "Couldn't copy diagnostics right now.",
+      genericError: "Something went wrong. Please try again.",
+    };
+
+    function safeHttpUrl(raw) {
+      if (typeof raw !== "string" || !raw.trim()) return null;
+      try {
+        const parsed = new URL(raw.trim());
+        if (parsed.protocol === "https:" || parsed.protocol === "http:") {
+          return parsed.href.replace(/\/+$/, "");
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    }
+
+    function extractHost(url) {
+      if (!url) return null;
+      try {
+        return new URL(url).host;
+      } catch {
+        return null;
+      }
+    }
+
+    function buildManageUrl(status) {
+      const portalUrl = safeHttpUrl(status && status.portalUrl);
+      const id = status && typeof status.instanceId === "string" ? status.instanceId.trim() : "";
+      if (!portalUrl || !id) return null;
+      return portalUrl + "/instances/" + encodeURIComponent(id);
+    }
+
+    function buildSettingsUrl(status) {
+      const manageUrl = buildManageUrl(status);
+      return manageUrl ? manageUrl + "/settings" : null;
+    }
+
+    function buildSupportUrl(status) {
+      const portalUrl = safeHttpUrl(status && status.portalUrl);
+      if (portalUrl) return portalUrl + "/support";
+      return "https://nr-connect.com/support";
+    }
+
+    function isSelfLockoutRisk(status) {
+      const publicUrl = safeHttpUrl(status && status.url);
+      if (!publicUrl || !window.location || !window.location.hostname) return false;
+      try {
+        const targetHost = new URL(publicUrl).hostname.toLowerCase();
+        return window.location.hostname.toLowerCase() === targetHost;
+      } catch {
+        return false;
+      }
+    }
+
+    const rtf =
+      typeof Intl !== "undefined" && typeof Intl.RelativeTimeFormat === "function"
+        ? new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" })
+        : null;
+
+    function formatRelativeCheckIn(isoString) {
+      if (!isoString) return STRINGS.checkInNever;
+      const ms = Date.parse(isoString);
+      if (!Number.isFinite(ms)) return STRINGS.checkInNever;
+
+      const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
+      if (diffSec < 5) return STRINGS.checkInJustNow;
+
+      let value = -diffSec;
+      let unit = "second";
+      if (diffSec >= 86400) {
+        value = -Math.floor(diffSec / 86400);
+        unit = "day";
+      } else if (diffSec >= 3600) {
+        value = -Math.floor(diffSec / 3600);
+        unit = "hour";
+      } else if (diffSec >= 60) {
+        value = -Math.floor(diffSec / 60);
+        unit = "minute";
+      }
+
+      if (rtf) {
+        return STRINGS.checkInLabelPrefix + rtf.format(value, unit);
+      }
+      const abs = Math.abs(value);
+      const shortUnit = unit === "second" ? "s" : unit === "minute" ? "m" : unit === "hour" ? "h" : "d";
+      return STRINGS.checkInLabelPrefix + abs + " " + shortUnit + " ago";
+    }
+
+    function getStatusPresentation(status) {
+      if (!status || !status.connected) {
+        return {
+          tone: "neutral",
+          icon: "fa-circle-o",
+          text: STRINGS.statusNotConnected,
+          showPasteNewCode: false,
+        };
+      }
+
+      const checkInState = status.checkIn && status.checkIn.state ? status.checkIn.state : "never";
+      const connector = status.connector || "preparing";
+
+      if (checkInState === "invalid") {
+        return {
+          tone: "error",
+          icon: "fa-exclamation-circle",
+          text: STRINGS.statusInvalid,
+          showPasteNewCode: !status.managedByEnv,
+        };
+      }
+      if (checkInState === "unreachable") {
+        return {
+          tone: "error",
+          icon: "fa-exclamation-triangle",
+          text: STRINGS.statusUnreachable,
+          showPasteNewCode: false,
+        };
+      }
+      if (connector === "error" || connector === "stopped") {
+        return {
+          tone: "error",
+          icon: "fa-exclamation-circle",
+          text: STRINGS.statusFailed,
+          showPasteNewCode: false,
+        };
+      }
+      if (connector === "reconnecting") {
+        return {
+          tone: "warning",
+          icon: "fa-refresh fa-spin",
+          text: STRINGS.statusReconnecting,
+          showPasteNewCode: false,
+        };
+      }
+      if (connector === "preparing" || connector === "connecting" || checkInState === "never") {
+        return {
+          tone: "warning",
+          icon: "fa-circle-o-notch fa-spin",
+          text: STRINGS.statusConnecting,
+          showPasteNewCode: false,
+        };
+      }
+      return {
+        tone: "success",
+        icon: "fa-check-circle",
+        text: STRINGS.statusConnected,
+        showPasteNewCode: false,
+      };
+    }
+
+    function legacyCopyText(text) {
+      const helper = document.createElement("textarea");
+      helper.value = text;
+      helper.setAttribute("readonly", "");
+      helper.style.position = "fixed";
+      helper.style.top = "-9999px";
+      helper.style.left = "-9999px";
+      document.body.appendChild(helper);
+      helper.select();
+      let ok = false;
+      try {
+        ok = document.execCommand("copy");
+      } catch {
+        ok = false;
+      }
+      document.body.removeChild(helper);
+      return ok;
+    }
+
+    function copyTextToClipboard(text) {
+      if (window.isSecureContext && navigator.clipboard && navigator.clipboard.writeText) {
+        return navigator.clipboard.writeText(text).then(
+          function () {
+            return true;
+          },
+          function () {
+            return legacyCopyText(text);
+          }
+        );
+      }
+      return Promise.resolve(legacyCopyText(text));
+    }
+
+    function confirmWithNotify(options) {
+      if (!RED || typeof RED.notify !== "function") {
+        options.onConfirm();
+        return;
+      }
+
+      const $content = $("<div>");
+      $("<p>", { style: "margin: 0 0 8px; font-weight: 600;" }).text(options.title).appendTo($content);
+      $("<p>", { style: "margin: 0 0 8px;" }).text(options.body).appendTo($content);
+      if (options.lockoutWarning) {
+        $("<p>", {
+          style:
+            "margin: 0; padding: 8px; border-left: 3px solid var(--red-ui-border-color-warning, #e2a336); font-weight: 500;",
+        })
+          .text(options.lockoutWarning)
+          .appendTo($content);
+      }
+
+      let notification = null;
+      notification = RED.notify($content, {
+        type: "warning",
+        modal: true,
+        fixed: true,
+        buttons: [
+          {
+            text: STRINGS.confirmCancel,
+            click: function () {
+              notification.close();
+            },
+          },
+          {
+            text: options.proceedLabel,
+            class: "primary",
+            click: function () {
+              notification.close();
+              options.onConfirm();
+            },
+          },
+        ],
+      });
+    }
+
+    let cleanupPlugin = null;
+
+    RED.plugins.registerPlugin("nr-connect", {
+      onadd: function () {
+        const state = {
+          loaded: false,
+          status: {
+            connected: false,
+            managedByEnv: false,
+            instanceId: null,
+            portalUrl: null,
+            name: null,
+            url: null,
+            requireSecureAccess: false,
+            connector: "not_connected",
+            checkIn: { state: "never", at: null },
+            pages: [],
+            versions: { plugin: null, connector: null, connectorSource: null },
+            updates: null,
+          },
+          mode: "auto", // "auto" | "replace"
+          draftCode: "",
+          formError: null,
+          connecting: false,
+          checkingIn: false,
+          updatingConnector: false,
+          disconnecting: false,
+          copyResetTimer: null,
+          copyRepeatFlip: false,
+          qrOpen: false,
+          qrTargetPath: "",
+          qrLoading: false,
+          qrError: null,
+          qrData: null,
+          qrRequestSeq: 0,
+        };
+
+        const $container = $("<div>", { id: "nr-connect-sidebar" });
+        let currentViewKind = null;
+        let $formView = null;
+        let $connectedView = null;
+        let $formEnvBanner = null;
+        let $formInput = null;
+        let $formError = null;
+        let $formSubmitBtn = null;
+        let $formCancelBtn = null;
+
+        function applyCheckInTimestampText($target) {
+          if (!$target || !$target.length) return;
+          const at = state.status && state.status.checkIn ? state.status.checkIn.at : null;
+          $target.text(formatRelativeCheckIn(at));
+        }
+
+        function applyStatus(nextStatus) {
+          if (!nextStatus || typeof nextStatus !== "object") return;
+          const prevUrl = safeHttpUrl(state.status && state.status.url);
+          const nextUrl = safeHttpUrl(nextStatus.url);
+          state.loaded = true;
+          state.status = nextStatus;
+          if (!nextStatus.connected) {
+            if (state.mode === "replace") {
+              state.mode = "auto";
+            }
+            state.qrOpen = false;
+            state.qrTargetPath = "";
+            state.qrData = null;
+            state.qrError = null;
+            state.qrLoading = false;
+          } else if (prevUrl !== nextUrl) {
+            state.qrData = null;
+            if (state.qrOpen) {
+              fetchQrCode();
+            }
+          }
+          render();
+        }
+
+        function buildDashboardPagePath(rawPagePath) {
+          const trimmed = typeof rawPagePath === "string" ? rawPagePath.trim() : "/";
+          const normalized = trimmed.charAt(0) === "/" ? trimmed : "/" + trimmed;
+          if (normalized === "/") {
+            return "/dashboard";
+          }
+          if (
+            normalized === "/dashboard" ||
+            normalized.indexOf("/dashboard/") === 0 ||
+            normalized === "/ui" ||
+            normalized.indexOf("/ui/") === 0
+          ) {
+            return normalized;
+          }
+          return "/dashboard" + normalized;
+        }
+
+        function triggerBlobDownload(blob, filename) {
+          const objectUrl = URL.createObjectURL(blob);
+          const anchor = document.createElement("a");
+          anchor.href = objectUrl;
+          anchor.download = filename;
+          document.body.appendChild(anchor);
+          anchor.click();
+          document.body.removeChild(anchor);
+          setTimeout(function () {
+            URL.revokeObjectURL(objectUrl);
+          }, 1000);
+        }
+
+        function downloadQrSvg(qrData) {
+          if (!qrData || !qrData.svg) return;
+          try {
+            const blob = new Blob([qrData.svg], {
+              type: "image/svg+xml;charset=utf-8",
+            });
+            triggerBlobDownload(blob, (qrData.filenameBase || "instance-qr") + ".svg");
+          } catch {
+            RED.notify(STRINGS.qrDownloadFailedToast, "error");
+          }
+        }
+
+        function downloadQrPng(qrData) {
+          if (!qrData || !qrData.svg) return;
+          try {
+            const svgBlob = new Blob([qrData.svg], {
+              type: "image/svg+xml;charset=utf-8",
+            });
+            const svgUrl = URL.createObjectURL(svgBlob);
+            const img = new Image();
+            img.onload = function () {
+              try {
+                const canvas = document.createElement("canvas");
+                canvas.width = 1024;
+                canvas.height = 1024;
+                const ctx = canvas.getContext("2d");
+                if (!ctx) throw new Error("Canvas unavailable");
+                ctx.fillStyle = "#FFFFFF";
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+                canvas.toBlob(function (pngBlob) {
+                  URL.revokeObjectURL(svgUrl);
+                  if (!pngBlob) {
+                    RED.notify(STRINGS.qrDownloadFailedToast, "error");
+                    return;
+                  }
+                  triggerBlobDownload(
+                    pngBlob,
+                    (qrData.filenameBase || "instance-qr") + ".png"
+                  );
+                }, "image/png");
+              } catch {
+                URL.revokeObjectURL(svgUrl);
+                RED.notify(STRINGS.qrDownloadFailedToast, "error");
+              }
+            };
+            img.onerror = function () {
+              URL.revokeObjectURL(svgUrl);
+              RED.notify(STRINGS.qrDownloadFailedToast, "error");
+            };
+            img.src = svgUrl;
+          } catch {
+            RED.notify(STRINGS.qrDownloadFailedToast, "error");
+          }
+        }
+
+        function fetchQrCode() {
+          const seq = ++state.qrRequestSeq;
+          const targetPath = state.qrTargetPath || "";
+          state.qrLoading = true;
+          state.qrError = null;
+          render();
+
+          $.ajax({
+            url: targetPath
+              ? "nr-connect/qr?path=" + encodeURIComponent(targetPath)
+              : "nr-connect/qr",
+            method: "GET",
+            dataType: "json",
+          })
+            .done(function (data) {
+              if (seq !== state.qrRequestSeq) return;
+              state.qrLoading = false;
+              state.qrError = null;
+              state.qrData = {
+                url: data && data.url ? data.url : "",
+                title: data && data.title ? data.title : "",
+                filenameBase: data && data.filenameBase ? data.filenameBase : "instance-qr",
+                svg: data && data.svg ? data.svg : "",
+                targetPath: targetPath,
+              };
+              render();
+            })
+            .fail(function () {
+              if (seq !== state.qrRequestSeq) return;
+              state.qrLoading = false;
+              state.qrData = null;
+              state.qrError = STRINGS.qrLoadFailed;
+              render();
+            });
+        }
+
+        function fetchStatus() {
+          $.ajax({
+            url: "nr-connect/status",
+            method: "GET",
+            dataType: "json",
+          })
+            .done(function (data) {
+              applyStatus(data);
+            })
+            .fail(function () {
+              if (!state.loaded) {
+                state.loaded = true;
+                render();
+              }
+            });
+        }
+
+        function ensureFormView() {
+          if ($formView) return $formView;
+
+          $formView = $("<div>", { class: "nrc-card", id: "nrc-code-form-card" });
+          $formEnvBanner = $("<div>", { class: "nrc-env-banner", hidden: true });
+          $("<i>", { class: "fa fa-info-circle", "aria-hidden": "true" }).appendTo($formEnvBanner);
+          $("<span>").text(STRINGS.envNote).appendTo($formEnvBanner);
+          $formEnvBanner.appendTo($formView);
+
+          $("<p>", { class: "nrc-muted" }).text(STRINGS.notConnectedExplainer).appendTo($formView);
+
+          const $form = $("<form>", { novalidate: "novalidate", class: "nrc-field" });
+          $("<label>", { class: "nrc-label", for: "nrc-code-input" })
+            .text(STRINGS.codeLabel)
+            .appendTo($form);
+          $("<p>", { id: "nrc-code-hint", class: "nrc-muted" })
+            .text(STRINGS.codeHint)
+            .appendTo($form);
+
+          $formInput = $("<textarea>", {
+            id: "nrc-code-input",
+            class: "nrc-textarea",
+            placeholder: STRINGS.codePlaceholder,
+            autocorrect: "off",
+            autocapitalize: "none",
+            spellcheck: "false",
+            "aria-invalid": "false",
+            "aria-describedby": "nrc-code-hint",
+          })
+            .attr("autocomplete", "off")
+            .appendTo($form);
+
+          $formError = $("<p>", {
+            id: "nrc-code-error",
+            class: "nrc-field-error",
+            role: "alert",
+            hidden: true,
+          }).appendTo($form);
+
+          const $btnRow = $("<div>", { class: "nrc-actions", style: "margin-top: 4px;" }).appendTo($form);
+          $formSubmitBtn = $("<button>", {
+            type: "submit",
+            id: "nrc-connect-btn",
+            class: "red-ui-button primary",
+          }).appendTo($btnRow);
+
+          $formCancelBtn = $("<button>", {
+            type: "button",
+            id: "nrc-replace-cancel-btn",
+            class: "red-ui-button",
+            hidden: true,
+          })
+            .text(STRINGS.useDifferentCancel)
+            .appendTo($btnRow);
+
+          $formInput.on("input", function () {
+            state.draftCode = $formInput.val();
+            if (state.formError) {
+              state.formError = null;
+              updateFormState();
+            }
+          });
+
+          $formCancelBtn.on("click", function () {
+            if (state.connecting) return;
+            state.mode = "auto";
+            state.formError = null;
+            state.draftCode = "";
+            render();
+          });
+
+          $form.on("submit", function (evt) {
+            evt.preventDefault();
+            if (state.connecting || state.status.managedByEnv) return;
+
+            const trimmed = String($formInput.val() || "").trim();
+            state.draftCode = $formInput.val();
+            if (!trimmed) {
+              state.formError = STRINGS.codeRequiredError;
+              updateFormState();
+              $formInput.trigger("focus");
+              return;
+            }
+
+            state.connecting = true;
+            state.formError = null;
+            updateFormState();
+
+            $.ajax({
+              url: "nr-connect/connect",
+              method: "POST",
+              contentType: "application/json",
+              data: JSON.stringify({ code: trimmed }),
+              dataType: "json",
+            })
+              .done(function (data) {
+                state.connecting = false;
+                state.draftCode = "";
+                state.formError = null;
+                state.mode = "auto";
+                applyStatus(data);
+              })
+              .fail(function (xhr) {
+                state.connecting = false;
+                const serverMsg =
+                  xhr && xhr.responseJSON && typeof xhr.responseJSON.error === "string"
+                    ? xhr.responseJSON.error
+                    : null;
+                state.formError = serverMsg || STRINGS.genericError;
+                updateFormState();
+                $formInput.trigger("focus");
+              });
+          });
+
+          $form.appendTo($formView);
+
+          const $formFooter = $("<div>", { class: "nrc-footer" }).appendTo($formView);
+          const $formLinks = $("<div>", { class: "nrc-footer-links" }).appendTo($formFooter);
+
+          $("<a>", {
+            class: "nrc-link",
+            href: QUICKSTART_DOCS_URL,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          })
+            .text(STRINGS.setupGuideLink)
+            .appendTo($formLinks);
+
+          $("<a>", {
+            class: "nrc-link",
+            href: buildSupportUrl(null),
+            target: "_blank",
+            rel: "noopener noreferrer",
+          })
+            .text(STRINGS.supportLink)
+            .appendTo($formLinks);
+
+          $("<a>", {
+            class: "nrc-link",
+            href: COMMUNITY_ISSUES_URL,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          })
+            .text(STRINGS.reportIssueLink)
+            .appendTo($formLinks);
+
+          $("<a>", {
+            class: "nrc-link",
+            href: STATUS_URL,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          })
+            .text(STRINGS.statusLink)
+            .appendTo($formLinks);
+
+          $("<button>", {
+            type: "button",
+            id: "nrc-form-copy-diagnostics-btn",
+            class: "nrc-link-btn",
+          })
+            .text(STRINGS.copyDiagnosticsBtn)
+            .on("click", handleCopyDiagnosticsClick)
+            .appendTo($formLinks);
+
+          return $formView;
+        }
+
+        function updateFormState() {
+          ensureFormView();
+          const isReplace = state.mode === "replace" && state.status.connected;
+          const envManaged = Boolean(state.status.managedByEnv);
+
+          if ($formInput.val() !== state.draftCode && document.activeElement !== $formInput[0]) {
+            $formInput.val(state.draftCode);
+          }
+
+          $formEnvBanner.prop("hidden", !envManaged);
+          $formCancelBtn.prop("hidden", !isReplace);
+
+          if (state.formError) {
+            $formError.text(state.formError).prop("hidden", false);
+            $formInput.attr("aria-invalid", "true").attr("aria-describedby", "nrc-code-hint nrc-code-error");
+          } else {
+            $formError.text("").prop("hidden", true);
+            $formInput.attr("aria-invalid", "false").attr("aria-describedby", "nrc-code-hint");
+          }
+
+          $formSubmitBtn.prop("disabled", state.connecting || envManaged).empty();
+          if (state.connecting) {
+            $("<i>", { class: "fa fa-spinner fa-spin", "aria-hidden": "true" }).appendTo($formSubmitBtn);
+            $("<span>").text(STRINGS.connectingBtn).appendTo($formSubmitBtn);
+          } else {
+            $formSubmitBtn.text(STRINGS.connectBtn);
+          }
+        }
+
+        function openReplaceCodeFlow() {
+          if (state.status.managedByEnv || state.disconnecting) return;
+          const lockoutWarning = isSelfLockoutRisk(state.status) ? STRINGS.confirmSelfLockoutWarning : "";
+          confirmWithNotify({
+            title: STRINGS.confirmReplaceTitle,
+            body: STRINGS.confirmReplaceBody,
+            lockoutWarning: lockoutWarning,
+            proceedLabel: STRINGS.confirmReplaceProceed,
+            onConfirm: function () {
+              state.mode = "replace";
+              state.formError = null;
+              state.draftCode = "";
+              render();
+              if ($formInput) $formInput.trigger("focus");
+            },
+          });
+        }
+
+        function handleCheckInClick() {
+          if (state.checkingIn || !state.status.connected) return;
+          state.checkingIn = true;
+          render();
+
+          $.ajax({
+            url: "nr-connect/check-in",
+            method: "POST",
+            dataType: "json",
+          })
+            .done(function (data) {
+              state.checkingIn = false;
+              if (data && data.checkIn && data.checkIn.state === "unreachable") {
+                RED.notify(STRINGS.checkInFailedToast, "error");
+              }
+              applyStatus(data);
+            })
+            .fail(function (xhr) {
+              state.checkingIn = false;
+              const msg =
+                xhr && xhr.responseJSON && typeof xhr.responseJSON.error === "string"
+                  ? xhr.responseJSON.error
+                  : STRINGS.checkInFailedToast;
+              RED.notify(msg, "error");
+              render();
+            });
+        }
+
+        function handleUpdateConnectorClick() {
+          const updates = state.status && state.status.updates ? state.status.updates : null;
+          const isUpdating = state.updatingConnector || Boolean(updates && updates.connector && updates.connector.updating);
+          if (isUpdating || !state.status.connected) return;
+
+          state.updatingConnector = true;
+          render();
+
+          $.ajax({
+            url: "nr-connect/update-connector",
+            method: "POST",
+            dataType: "json",
+          })
+            .done(function (data) {
+              state.updatingConnector = false;
+              RED.notify(STRINGS.connectorUpdatedToast, "success");
+              applyStatus(data);
+            })
+            .fail(function (xhr) {
+              state.updatingConnector = false;
+              const msg =
+                xhr && xhr.responseJSON && typeof xhr.responseJSON.error === "string"
+                  ? xhr.responseJSON.error
+                  : STRINGS.connectorUpdateFailedToast;
+              RED.notify(msg, "error");
+              render();
+            });
+        }
+
+        function handleCopyDiagnosticsClick() {
+          $.ajax({
+            url: "nr-connect/diagnostics",
+            method: "GET",
+            dataType: "json",
+          })
+            .done(function (diag) {
+              const formatted = "```json\n" + JSON.stringify(diag, null, 2) + "\n```";
+              copyTextToClipboard(formatted).then(function (ok) {
+                if (ok) {
+                  RED.notify(STRINGS.copiedDiagnosticsToast, "success");
+                } else {
+                  RED.notify(STRINGS.copyDiagnosticsFailedToast, "error");
+                }
+              });
+            })
+            .fail(function () {
+              RED.notify(STRINGS.copyDiagnosticsFailedToast, "error");
+            });
+        }
+
+        function handleDisconnectClick() {
+          if (state.status.managedByEnv || state.disconnecting) return;
+          const lockoutWarning = isSelfLockoutRisk(state.status) ? STRINGS.confirmSelfLockoutWarning : "";
+          confirmWithNotify({
+            title: STRINGS.confirmDisconnectTitle,
+            body: STRINGS.confirmDisconnectBody,
+            lockoutWarning: lockoutWarning,
+            proceedLabel: STRINGS.confirmDisconnectProceed,
+            onConfirm: function () {
+              state.disconnecting = true;
+              render();
+
+              $.ajax({
+                url: "nr-connect/disconnect",
+                method: "POST",
+                dataType: "json",
+              })
+                .done(function (data) {
+                  state.disconnecting = false;
+                  state.mode = "auto";
+                  state.draftCode = "";
+                  state.formError = null;
+                  RED.notify(STRINGS.disconnectedToast, "success");
+                  applyStatus(data);
+                })
+                .fail(function (xhr) {
+                  state.disconnecting = false;
+                  const msg =
+                    xhr && xhr.responseJSON && typeof xhr.responseJSON.error === "string"
+                      ? xhr.responseJSON.error
+                      : STRINGS.genericError;
+                  RED.notify(msg, "error");
+                  render();
+                });
+            },
+          });
+        }
+
+        function buildConnectedView() {
+          const s = state.status;
+          const $root = $("<div>", {
+            id: "nrc-connected-view",
+            style: "display: flex; flex-direction: column; gap: 12px; flex: 1 1 auto;",
+          });
+
+          if (s.managedByEnv) {
+            const $env = $("<div>", { class: "nrc-env-banner" });
+            $("<i>", { class: "fa fa-info-circle", "aria-hidden": "true" }).appendTo($env);
+            $("<span>").text(STRINGS.envNote).appendTo($env);
+            $env.appendTo($root);
+          }
+
+          // 1. Status pill + Last check-in + Check in now button
+          const pres = getStatusPresentation(s);
+          const $statusCard = $("<div>", { class: "nrc-card" }).appendTo($root);
+          const $statusRow = $("<div>", { class: "nrc-row-between" }).appendTo($statusCard);
+          const $statusWrap = $("<div>", { class: "nrc-status-wrap" }).appendTo($statusRow);
+
+          const $pill = $("<span>", {
+            class: "nrc-pill nrc-pill-" + pres.tone,
+          }).appendTo($statusWrap);
+          $("<span>", { class: "nrc-dot", "aria-hidden": "true" }).appendTo($pill);
+          $("<i>", { class: "fa " + pres.icon, "aria-hidden": "true" }).appendTo($pill);
+          $("<span>").text(pres.text).appendTo($pill);
+
+          const $checkInText = $("<p>", {
+            class: "nrc-muted",
+            "data-nrc-checkin-time": "1",
+          }).appendTo($statusWrap);
+          applyCheckInTimestampText($checkInText);
+
+          const $checkInBtn = $("<button>", {
+            type: "button",
+            id: "nrc-checkin-btn",
+            class: "red-ui-button nrc-btn-icon",
+            "aria-label": STRINGS.checkInNowTooltip,
+          }).appendTo($statusRow);
+          $checkInBtn.prop("disabled", state.checkingIn);
+          $("<i>", {
+            class: "fa fa-refresh" + (state.checkingIn ? " fa-spin" : ""),
+            "aria-hidden": "true",
+          }).appendTo($checkInBtn);
+          if (RED.popover && typeof RED.popover.tooltip === "function") {
+            RED.popover.tooltip($checkInBtn, STRINGS.checkInNowTooltip);
+          }
+          $checkInBtn.on("click", handleCheckInClick);
+
+          if (pres.showPasteNewCode) {
+            $("<button>", {
+              type: "button",
+              id: "nrc-paste-new-code-btn",
+              class: "nrc-link-btn",
+            })
+              .text(STRINGS.pasteNewCodeLink)
+              .on("click", openReplaceCodeFlow)
+              .appendTo($statusCard);
+          }
+
+          // 2. Instance name & secure address card (shown only when portal supplies name or url)
+          const publicUrl = safeHttpUrl(s.url);
+          const displayHost = extractHost(publicUrl);
+          const instanceName = typeof s.name === "string" && s.name.trim() ? s.name.trim() : null;
+
+          if (instanceName || publicUrl) {
+            const $addrCard = $("<div>", { class: "nrc-card" }).appendTo($root);
+            $("<p>", { class: "nrc-section-label" }).text(STRINGS.addressHeading).appendTo($addrCard);
+            if (instanceName) {
+              $("<p>", { class: "nrc-instance-name" }).text(instanceName).appendTo($addrCard);
+            }
+            if (publicUrl) {
+              $("<div>", { class: "nrc-address-text" }).text(displayHost || publicUrl).appendTo($addrCard);
+
+              const $addrActions = $("<div>", { class: "nrc-actions" }).appendTo($addrCard);
+              const $copyWrap = $("<div>", { class: "nrc-copy-wrap" }).appendTo($addrActions);
+              const $copyBtn = $("<button>", {
+                type: "button",
+                id: "nrc-copy-btn",
+                class: "red-ui-button",
+              }).appendTo($copyWrap);
+              const $copyIcon = $("<i>", {
+                class: "fa fa-clipboard",
+                "aria-hidden": "true",
+              }).appendTo($copyBtn);
+              $("<span>").text(STRINGS.copyBtn).appendTo($copyBtn);
+
+              const $copyStatus = $("<span>", {
+                id: "nrc-copy-status",
+                class: "nrc-copy-status",
+                role: "status",
+                "aria-live": "polite",
+              }).appendTo($copyWrap);
+
+              $copyBtn.on("click", function () {
+                copyTextToClipboard(publicUrl).then(function (ok) {
+                  if (state.copyResetTimer) {
+                    clearTimeout(state.copyResetTimer);
+                  }
+                  state.copyRepeatFlip = !state.copyRepeatFlip;
+                  const suffix = state.copyRepeatFlip ? "" : "\u00A0";
+
+                  if (ok) {
+                    $copyIcon.attr("class", "fa fa-check");
+                    $copyStatus
+                      .attr("class", "nrc-copy-status is-visible")
+                      .text(STRINGS.copiedFeedback + suffix);
+                    $copyBtn.attr("aria-label", STRINGS.copiedAnnouncement);
+                  } else {
+                    $copyStatus
+                      .attr("class", "nrc-copy-status is-visible is-error")
+                      .text(STRINGS.copyFailedAnnouncement + suffix);
+                  }
+
+                  state.copyResetTimer = setTimeout(function () {
+                    $copyIcon.attr("class", "fa fa-clipboard");
+                    $copyStatus.removeClass("is-visible");
+                    $copyBtn.removeAttr("aria-label");
+                  }, COPY_FEEDBACK_MS);
+                });
+              });
+
+              const $openLink = $("<a>", {
+                id: "nrc-open-btn",
+                class: "red-ui-button",
+                href: publicUrl,
+                target: "_blank",
+                rel: "noopener noreferrer",
+              }).appendTo($addrActions);
+              $("<span>").text(STRINGS.openBtn).appendTo($openLink);
+              $("<i>", { class: "fa fa-external-link", "aria-hidden": "true" }).appendTo($openLink);
+
+              const $qrBtn = $("<button>", {
+                type: "button",
+                id: "nrc-qr-btn",
+                class: "red-ui-button",
+                "aria-expanded": state.qrOpen ? "true" : "false",
+                "aria-controls": "nrc-qr-panel",
+              }).appendTo($addrActions);
+              $("<i>", { class: "fa fa-qrcode", "aria-hidden": "true" }).appendTo($qrBtn);
+              $("<span>").text(STRINGS.qrBtn).appendTo($qrBtn);
+              $qrBtn.on("click", function () {
+                state.qrOpen = !state.qrOpen;
+                if (
+                  state.qrOpen &&
+                  (!state.qrData || state.qrData.targetPath !== state.qrTargetPath)
+                ) {
+                  fetchQrCode();
+                } else {
+                  render();
+                }
+              });
+
+              if (state.qrOpen) {
+                const $qrPanel = $("<div>", {
+                  id: "nrc-qr-panel",
+                  class: "nrc-qr-panel",
+                }).appendTo($addrCard);
+
+                const qrPages = Array.isArray(s.pages) ? s.pages : [];
+                if (qrPages.length > 0) {
+                  const $select = $("<select>", {
+                    id: "nrc-qr-target",
+                    class: "nrc-qr-select",
+                    "aria-label": "QR code destination",
+                  }).appendTo($qrPanel);
+                  $("<option>", { value: "" })
+                    .text(STRINGS.qrTargetHome)
+                    .appendTo($select);
+                  qrPages.forEach(function (page) {
+                    const rawP = typeof page.path === "string" ? page.path.trim() : "/";
+                    const cleanP = rawP.charAt(0) === "/" ? rawP : "/" + rawP;
+                    const targetPath = buildDashboardPagePath(page.path);
+                    const label =
+                      typeof page.name === "string" && page.name.trim()
+                        ? "Dashboard: " + page.name.trim()
+                        : "Dashboard: " + cleanP;
+                    $("<option>", { value: targetPath }).text(label).appendTo($select);
+                  });
+                  $select.val(state.qrTargetPath);
+                  $select.on("change", function () {
+                    state.qrTargetPath = String($select.val() || "");
+                    fetchQrCode();
+                  });
+                }
+
+                if (state.qrLoading) {
+                  $("<p>", { class: "nrc-muted" }).text(STRINGS.qrLoading).appendTo($qrPanel);
+                } else if (state.qrError) {
+                  $("<p>", { class: "nrc-field-error", role: "alert" })
+                    .text(state.qrError)
+                    .appendTo($qrPanel);
+                } else if (state.qrData && state.qrData.svg) {
+                  const $frame = $("<div>", { class: "nrc-qr-frame" }).appendTo($qrPanel);
+                  $("<img>", {
+                    id: "nrc-qr-image",
+                    class: "nrc-qr-img",
+                    src: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(state.qrData.svg),
+                    alt: state.qrData.title || "Instance QR code",
+                  }).appendTo($frame);
+
+                  $("<p>", { class: "nrc-qr-caption" })
+                    .text(
+                      (state.qrData.url || publicUrl).replace(/^https?:\/\//i, "") +
+                        " · " +
+                        STRINGS.qrScanHint
+                    )
+                    .appendTo($qrPanel);
+
+                  const $qrActions = $("<div>", { class: "nrc-qr-actions" }).appendTo($qrPanel);
+                  const $pngBtn = $("<button>", {
+                    type: "button",
+                    id: "nrc-qr-download-png-btn",
+                    class: "red-ui-button",
+                  }).appendTo($qrActions);
+                  $("<i>", { class: "fa fa-download", "aria-hidden": "true" }).appendTo($pngBtn);
+                  $("<span>").text(STRINGS.qrDownloadPngBtn).appendTo($pngBtn);
+                  $pngBtn.on("click", function () {
+                    downloadQrPng(state.qrData);
+                  });
+
+                  const $svgBtn = $("<button>", {
+                    type: "button",
+                    id: "nrc-qr-download-svg-btn",
+                    class: "red-ui-button",
+                  }).appendTo($qrActions);
+                  $("<i>", { class: "fa fa-download", "aria-hidden": "true" }).appendTo($svgBtn);
+                  $("<span>").text(STRINGS.qrDownloadSvgBtn).appendTo($svgBtn);
+                  $svgBtn.on("click", function () {
+                    downloadQrSvg(state.qrData);
+                  });
+                }
+              }
+            }
+          }
+
+          // 3. Require secure access (read-only) + link to portal settings
+          const $secureCard = $("<div>", { class: "nrc-card" }).appendTo($root);
+          const $secureHeader = $("<div>", { class: "nrc-row-between" }).appendTo($secureCard);
+          $("<p>", { class: "nrc-section-label" }).text(STRINGS.secureAccessHeading).appendTo($secureHeader);
+
+          const secureOnly = Boolean(s.requireSecureAccess);
+          const $secureBadge = $("<span>", {
+            class: "nrc-secure-access-badge " + (secureOnly ? "is-on" : "is-off"),
+          }).appendTo($secureHeader);
+          $("<i>", {
+            class: "fa " + (secureOnly ? "fa-lock" : "fa-unlock-alt"),
+            "aria-hidden": "true",
+          }).appendTo($secureBadge);
+          $("<span>").text(secureOnly ? STRINGS.secureAccessOn : STRINGS.secureAccessOff).appendTo($secureBadge);
+
+          const settingsUrl = buildSettingsUrl(s);
+          if (settingsUrl) {
+            $("<a>", {
+              class: "nrc-link",
+              href: settingsUrl,
+              target: "_blank",
+              rel: "noopener noreferrer",
+            })
+              .text(STRINGS.secureAccessChangeLink)
+              .appendTo($secureCard);
+          }
+
+          // 4. Dashboard pages list + sharing hint
+          const $pagesCard = $("<div>", { class: "nrc-card" }).appendTo($root);
+          $("<p>", { class: "nrc-section-label" }).text(STRINGS.pagesHeading).appendTo($pagesCard);
+
+          const pages = Array.isArray(s.pages) ? s.pages : [];
+          if (pages.length === 0) {
+            $("<p>", { class: "nrc-muted" }).text(STRINGS.pagesEmpty).appendTo($pagesCard);
+          } else {
+            const $list = $("<ul>", { class: "nrc-page-list" }).appendTo($pagesCard);
+            pages.forEach(function (page) {
+              const $item = $("<li>", { class: "nrc-page-item" }).appendTo($list);
+              const rawPath = typeof page.path === "string" ? page.path.trim() : "/";
+              const cleanPath = rawPath.charAt(0) === "/" ? rawPath : "/" + rawPath;
+              const pageName =
+                typeof page.name === "string" && page.name.trim() ? page.name.trim() : cleanPath;
+
+              $("<span>", { class: "nrc-page-name" }).text(pageName).appendTo($item);
+              if (publicUrl) {
+                $("<a>", {
+                  class: "nrc-link nrc-page-path",
+                  href: publicUrl + buildDashboardPagePath(page.path),
+                  target: "_blank",
+                  rel: "noopener noreferrer",
+                })
+                  .text(cleanPath)
+                  .appendTo($item);
+              } else {
+                $("<span>", { class: "nrc-page-path" }).text(cleanPath).appendTo($item);
+              }
+            });
+          }
+
+          $("<p>", { class: "nrc-muted" }).text(STRINGS.pagesHint).appendTo($pagesCard);
+
+          // 5. Versions & updates card
+          const versions = s.versions || {};
+          const updates = s.updates || {};
+          const pluginInfo = updates.plugin || {};
+          const connectorInfo = updates.connector || {};
+
+          function appendUpdateTag($meta, info) {
+            if (!info || (!info.required && !info.available)) return;
+            const isReq = Boolean(info.required);
+            const $tag = $("<span>", {
+              class: isReq ? "nrc-tag nrc-tag-error" : "nrc-tag nrc-tag-warning",
+            }).appendTo($meta);
+            $("<i>", {
+              class: isReq ? "fa fa-exclamation-triangle" : "fa fa-arrow-circle-up",
+              "aria-hidden": "true",
+            }).appendTo($tag);
+            $("<span>")
+              .text(isReq ? STRINGS.updateRequiredTag : STRINGS.updateAvailableTag)
+              .appendTo($tag);
+          }
+
+          function formatUpdateTargetPrefix(info) {
+            if (!info) return "";
+            const min = typeof info.minimum === "string" ? info.minimum.trim().replace(/^v/i, "") : "";
+            const latest = typeof info.latest === "string" ? info.latest.trim().replace(/^v/i, "") : "";
+            if (info.required) {
+              if (min && latest && min !== latest) {
+                return "Requires v" + min + " or newer (latest v" + latest + "). ";
+              }
+              if (min || latest) {
+                return "Requires v" + (min || latest) + " or newer. ";
+              }
+              return "";
+            }
+            if (info.available && latest) {
+              return "v" + latest + " available. ";
+            }
+            return "";
+          }
+
+          if (versions.plugin || versions.connector || connectorInfo.available || connectorInfo.required) {
+            const $verCard = $("<div>", { class: "nrc-card", id: "nrc-versions-card" }).appendTo($root);
+            $("<p>", { class: "nrc-section-label" }).text(STRINGS.versionsHeading).appendTo($verCard);
+
+            if (versions.plugin) {
+              const $pRow = $("<div>", { class: "nrc-version-row" }).appendTo($verCard);
+              $("<span>", { class: "nrc-muted" }).text(STRINGS.pluginVersionLabel).appendTo($pRow);
+              const $pMeta = $("<span>", { class: "nrc-version-meta" }).appendTo($pRow);
+              $("<span>", { class: "nrc-version-code" }).text("v" + versions.plugin).appendTo($pMeta);
+              appendUpdateTag($pMeta, pluginInfo);
+
+              if (pluginInfo.available || pluginInfo.required) {
+                const guide = s.managedByEnv
+                  ? STRINGS.pluginUpdateGuideEnv
+                  : STRINGS.pluginUpdateGuidePalette;
+                $("<p>", { class: "nrc-muted" })
+                  .text(formatUpdateTargetPrefix(pluginInfo) + guide)
+                  .appendTo($verCard);
+              }
+            }
+
+            if (versions.connector || connectorInfo.available || connectorInfo.required) {
+              const $cRow = $("<div>", { class: "nrc-version-row" }).appendTo($verCard);
+              $("<span>", { class: "nrc-muted" }).text(STRINGS.connectorVersionLabel).appendTo($cRow);
+              const $cMeta = $("<span>", { class: "nrc-version-meta" }).appendTo($cRow);
+              if (versions.connector) {
+                $("<span>", { class: "nrc-version-code" })
+                  .text("v" + versions.connector)
+                  .appendTo($cMeta);
+              }
+              if (versions.connectorSource === "system") {
+                $("<span>", { class: "nrc-tag" })
+                  .text(STRINGS.connectorSourceSystem)
+                  .appendTo($cMeta);
+              }
+              appendUpdateTag($cMeta, connectorInfo);
+
+              const connectorUpdating = state.updatingConnector || Boolean(connectorInfo.updating);
+              if (connectorInfo.canSelfUpdate && (connectorInfo.available || connectorInfo.required || connectorUpdating)) {
+                if (connectorInfo.required) {
+                  const reqPrefix = formatUpdateTargetPrefix(connectorInfo).trim();
+                  if (reqPrefix) {
+                    $("<p>", { class: "nrc-muted" })
+                      .text(reqPrefix)
+                      .appendTo($verCard);
+                  }
+                }
+                const $cActions = $("<div>", { class: "nrc-actions" }).appendTo($verCard);
+                const $updBtn = $("<button>", {
+                  type: "button",
+                  id: "nrc-update-connector-btn",
+                  class: "red-ui-button",
+                })
+                  .prop("disabled", connectorUpdating)
+                  .on("click", handleUpdateConnectorClick)
+                  .appendTo($cActions);
+                if (connectorUpdating) {
+                  $("<i>", { class: "fa fa-spinner fa-spin", "aria-hidden": "true" }).appendTo($updBtn);
+                  $("<span>").text(STRINGS.connectorUpdatingBtn).appendTo($updBtn);
+                } else {
+                  const targetLabel = connectorInfo.latest
+                    ? STRINGS.connectorUpdateBtn + " (v" + connectorInfo.latest + ")"
+                    : STRINGS.connectorUpdateBtn;
+                  $updBtn.text(targetLabel);
+                }
+              } else if (
+                versions.connectorSource === "system" &&
+                (connectorInfo.available || connectorInfo.required)
+              ) {
+                const sysNote = connectorInfo.required
+                  ? STRINGS.connectorSystemUpdateRequiredNote
+                  : STRINGS.connectorSystemUpdateAvailableNote;
+                $("<p>", { class: "nrc-muted" })
+                  .text(formatUpdateTargetPrefix(connectorInfo) + sysNote)
+                  .appendTo($verCard);
+              }
+
+              if (connectorInfo.error) {
+                $("<p>", { class: "nrc-field-error", role: "alert" })
+                  .text(connectorInfo.error)
+                  .appendTo($verCard);
+              }
+            }
+          }
+
+          // 6. Footer links + Diagnostics + Disconnect
+          const manageUrl = buildManageUrl(s);
+          const supportUrl = buildSupportUrl(s);
+          const $footer = $("<div>", { class: "nrc-footer" }).appendTo($root);
+          const $links = $("<div>", { class: "nrc-footer-links" }).appendTo($footer);
+
+          if (manageUrl) {
+            $("<a>", {
+              class: "nrc-link",
+              href: manageUrl,
+              target: "_blank",
+              rel: "noopener noreferrer",
+            })
+              .text(STRINGS.manageLink)
+              .appendTo($links);
+          }
+
+          $("<a>", {
+            class: "nrc-link",
+            href: supportUrl,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          })
+            .text(STRINGS.supportLink)
+            .appendTo($links);
+
+          $("<a>", {
+            class: "nrc-link",
+            href: COMMUNITY_ISSUES_URL,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          })
+            .text(STRINGS.reportIssueLink)
+            .appendTo($links);
+
+          $("<a>", {
+            class: "nrc-link",
+            href: STATUS_URL,
+            target: "_blank",
+            rel: "noopener noreferrer",
+          })
+            .text(STRINGS.statusLink)
+            .appendTo($links);
+
+          $("<button>", {
+            type: "button",
+            id: "nrc-copy-diagnostics-btn",
+            class: "nrc-link-btn",
+          })
+            .text(STRINGS.copyDiagnosticsBtn)
+            .on("click", handleCopyDiagnosticsClick)
+            .appendTo($links);
+
+          if (!s.managedByEnv) {
+            $("<button>", {
+              type: "button",
+              id: "nrc-replace-btn",
+              class: "nrc-link-btn",
+            })
+              .text(STRINGS.useDifferentCodeBtn)
+              .on("click", openReplaceCodeFlow)
+              .appendTo($links);
+
+            const $disconnectRow = $("<div>", { class: "nrc-actions" }).appendTo($footer);
+            const $disconnectBtn = $("<button>", {
+              type: "button",
+              id: "nrc-disconnect-btn",
+              class: "red-ui-button nrc-btn-danger",
+            })
+              .prop("disabled", state.disconnecting)
+              .text(state.disconnecting ? STRINGS.disconnectingBtn : STRINGS.disconnectBtn)
+              .on("click", handleDisconnectClick)
+              .appendTo($disconnectRow);
+          }
+
+          return $root;
+        }
+
+        function render() {
+          if (!state.loaded) {
+            $container.empty();
+            $("<p>", { class: "nrc-muted" }).text(STRINGS.loadingText).appendTo($container);
+            currentViewKind = "loading";
+            return;
+          }
+
+          const showForm = !state.status.connected || state.mode === "replace";
+          if (showForm) {
+            if (currentViewKind !== "form") {
+              $container.empty().append(ensureFormView());
+              currentViewKind = "form";
+            }
+            updateFormState();
+            return;
+          }
+
+          const activeEl = document.activeElement;
+          const focusId =
+            activeEl && activeEl.id && $container[0] && $container[0].contains(activeEl)
+              ? activeEl.id
+              : null;
+
+          $connectedView = buildConnectedView();
+          $container.empty().append($connectedView);
+          currentViewKind = "connected";
+
+          if (focusId) {
+            const restore = document.getElementById(focusId);
+            if (restore && !restore.disabled && typeof restore.focus === "function") {
+              restore.focus();
+            }
+          }
+        }
+
+        const commsHandler = function (_topic, payload) {
+          applyStatus(payload);
+        };
+        const commsReconnectHandler = function () {
+          fetchStatus();
+        };
+
+        const relativeTicker = setInterval(function () {
+          if (!state.loaded || !state.status.connected || state.mode === "replace") return;
+          applyCheckInTimestampText($container.find("[data-nrc-checkin-time]"));
+        }, 1000);
+
+        RED.sidebar.addTab({
+          id: "nr-connect",
+          label: STRINGS.tabLabel,
+          name: STRINGS.tabLabel,
+          iconClass: "fa nrc-sidebar-icon",
+          content: $container,
+        });
+
+        if (RED.comms && typeof RED.comms.subscribe === "function") {
+          RED.comms.subscribe(STATUS_TOPIC, commsHandler);
+          if (typeof RED.comms.on === "function") {
+            RED.comms.on("connect", commsReconnectHandler);
+          }
+        }
+
+        cleanupPlugin = function () {
+          clearInterval(relativeTicker);
+          if (state.copyResetTimer) clearTimeout(state.copyResetTimer);
+          if (RED.comms && typeof RED.comms.unsubscribe === "function") {
+            RED.comms.unsubscribe(STATUS_TOPIC, commsHandler);
+            if (typeof RED.comms.off === "function") {
+              RED.comms.off("connect", commsReconnectHandler);
+            }
+          }
+          if (RED.sidebar && typeof RED.sidebar.removeTab === "function") {
+            RED.sidebar.removeTab("nr-connect");
+          }
+        };
+
+        render();
+        fetchStatus();
+      },
+      onremove: function () {
+        if (typeof cleanupPlugin === "function") {
+          cleanupPlugin();
+          cleanupPlugin = null;
+        }
+      },
+    });
+  })();
+</script>

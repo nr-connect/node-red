@@ -1,0 +1,61 @@
+{
+  "version": "2026.11.2",
+  "minVersion": "2026.11.0",
+  "baseUrl": "https://github.com/cloudflare/cloudflared/releases/download/2026.11.2",
+  "assets": {
+    "linux-x64": {
+      "filename": "cloudflared-linux-amd64",
+      "binName": "cloudflared",
+      "isTgz": false,
+      "sha256": "56f13335143ec0e22772963290683a84a04114a35ec64cbc794a4d39ff9bb8cf"
+    },
+    "linux-arm64": {
+      "filename": "cloudflared-linux-arm64",
+      "binName": "cloudflared",
+      "isTgz": false,
+      "sha256": "04a7b7f08bce85d56b26ffe1fdbfbb21a074495a363d16f0783c40e25b5c5281"
+    },
+    "linux-arm": {
+      "filename": "cloudflared-linux-arm",
+      "binName": "cloudflared",
+      "isTgz": false,
+      "sha256": "d219494581180764c6d2454409691bb06879d01b43cdeae12476070a7e4e4762"
+    },
+    "linux-ia32": {
+      "filename": "cloudflared-linux-386",
+      "binName": "cloudflared",
+      "isTgz": false,
+      "sha256": "6bfb8ee3731194223d9a07f4a70f52c203525db5cccccbd55647a0d3c01641b1"
+    },
+    "darwin-x64": {
+      "filename": "cloudflared-darwin-amd64.tgz",
+      "binName": "cloudflared",
+      "isTgz": true,
+      "sha256": "6153d9ec629174882a3adbff2f7dc5a24b4f3bdd7ccc38eaa84fba26eb890311"
+    },
+    "darwin-arm64": {
+      "filename": "cloudflared-darwin-arm64.tgz",
+      "binName": "cloudflared",
+      "isTgz": true,
+      "sha256": "f6d58eeec91ad1ec5fd1f7e4a587303772929b2625be5d24068033851c36ff55"
+    },
+    "win32-x64": {
+      "filename": "cloudflared-windows-amd64.exe",
+      "binName": "cloudflared.exe",
+      "isTgz": false,
+      "sha256": "555b46c85582461d189cac30d14ad05480d612613801be9f110b8ce08c5b2113"
+    },
+    "win32-arm64": {
+      "filename": "cloudflared-windows-amd64.exe",
+      "binName": "cloudflared.exe",
+      "isTgz": false,
+      "sha256": "555b46c85582461d189cac30d14ad05480d612613801be9f110b8ce08c5b2113"
+    },
+    "win32-ia32": {
+      "filename": "cloudflared-windows-386.exe",
+      "binName": "cloudflared.exe",
+      "isTgz": false,
+      "sha256": "272154d4b8a83a2a9bd55502ab27e721838c42772396751eb5a5fc4739c9f23a"
+    }
+  }
+}

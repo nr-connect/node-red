@@ -1,0 +1,211 @@
+<script type="text/javascript">
+  (function () {
+    var categoryKey = "@flowfuse/node-red-dashboard/ui-base:ui-base.label.category";
+    var translatedCategory = typeof RED._ === "function" ? RED._(categoryKey) : "";
+    var widgetCategory =
+      translatedCategory &&
+      translatedCategory !== categoryKey &&
+      translatedCategory !== "ui-base.label.category"
+        ? translatedCategory
+        : "dashboard 2";
+
+    RED.nodes.registerType("ui-nr-connect-profile", {
+      category: widgetCategory,
+      color: "#e6625d",
+      defaults: {
+        name: { value: "" },
+        placement: { value: "group" },
+        group: {
+          type: "ui-group",
+          required: false,
+          validate: function () {
+            var p = $("#node-input-placement").val() || this.placement || "group";
+            var g =
+              $("#node-input-group").val() !== undefined
+                ? $("#node-input-group").val()
+                : this.group;
+            return p !== "group" || (!!g && g !== "_ADD_");
+          },
+        },
+        ui: {
+          type: "ui-base",
+          required: false,
+          validate: function () {
+            var p = $("#node-input-placement").val() || this.placement || "group";
+            var u =
+              $("#node-input-ui").val() !== undefined
+                ? $("#node-input-ui").val()
+                : this.ui;
+            return p !== "appbar" || (!!u && u !== "_ADD_");
+          },
+        },
+        order: { value: 0 },
+        width: {
+          value: 0,
+          validate: function (v) {
+            var p = $("#node-input-placement").val() || this.placement || "group";
+            if (p === "appbar") {
+              $("#node-input-size").toggleClass("input-error", false);
+              return true;
+            }
+            var width = v || 0;
+            var currentGroup = $("#node-input-group").val() || this.group;
+            var groupNode = RED.nodes.node(currentGroup);
+            var valid = !groupNode || +width <= +groupNode.width;
+            $("#node-input-size").toggleClass("input-error", !valid);
+            return valid;
+          },
+        },
+        height: { value: 0 },
+        showEmail: { value: true },
+        showRole: { value: true },
+        showSignOut: { value: true },
+        showPushToggle: { value: true },
+        pushLabel: { value: "Push Notifications" },
+        showPushStatus: { value: true },
+        autoSyncPush: { value: true },
+      },
+      inputs: 0,
+      outputs: 1,
+      icon: "font-awesome/fa-user-circle",
+      paletteLabel: "nrc profile",
+      label: function () {
+        return this.name || "nrc profile";
+      },
+      labelStyle: function () {
+        return this.name ? "node_label_italic" : "";
+      },
+      oneditprepare: function () {
+        var $placement = $("#node-input-placement");
+        if (!$placement.val()) {
+          $placement.val(this.placement || "group");
+        }
+
+        var $size = $("#node-input-size");
+        var sizerOpts = {
+          width: "#node-input-width",
+          height: "#node-input-height",
+          group: "#node-input-group",
+        };
+        if (typeof $size.ffElementSizer === "function") {
+          $size.ffElementSizer(sizerOpts);
+        } else if (typeof $size.elementSizer === "function") {
+          $size.elementSizer(sizerOpts);
+        }
+
+        function updatePlacementRows() {
+          var isAppBar = $placement.val() === "appbar";
+          $(".nrc-row-group").toggle(!isAppBar);
+          $(".nrc-row-ui").toggle(isAppBar);
+        }
+
+        function updatePushRows() {
+          var showPush = Boolean($("#node-input-showPushToggle").prop("checked"));
+          $(".nrc-row-push").toggle(showPush);
+        }
+
+        $placement.on("change", updatePlacementRows);
+        $placement.trigger("change");
+
+        $("#node-input-showPushToggle").on("change", updatePushRows);
+        updatePushRows();
+      },
+      oneditsave: function () {
+        if ($("#node-input-placement").val() === "appbar") {
+          $("#node-input-group").val("");
+          this.group = "";
+        } else {
+          $("#node-input-ui").val("");
+          this.ui = "";
+        }
+      },
+    });
+  })();
+</script>
+
+<script type="text/html" data-template-name="ui-nr-connect-profile">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-input-name" placeholder="Name" />
+  </div>
+  <div class="form-row">
+    <label for="node-input-placement"><i class="fa fa-map-pin"></i> Placement</label>
+    <select id="node-input-placement">
+      <option value="group">In group</option>
+      <option value="appbar">App bar (top-right)</option>
+    </select>
+  </div>
+  <div class="form-row nrc-row-group">
+    <label for="node-input-group"><i class="fa fa-table"></i> Group</label>
+    <input type="text" id="node-input-group" />
+  </div>
+  <div class="form-row nrc-row-ui">
+    <label for="node-input-ui"><i class="fa fa-desktop"></i> UI</label>
+    <input type="text" id="node-input-ui" />
+  </div>
+  <div class="form-row nrc-row-group">
+    <label><i class="fa fa-object-group"></i> Size</label>
+    <input type="hidden" id="node-input-width" />
+    <input type="hidden" id="node-input-height" />
+    <button class="editor-button" id="node-input-size"></button>
+  </div>
+  <div class="form-row">
+    <label>&nbsp;</label>
+    <input type="checkbox" id="node-input-showEmail" style="display:inline-block; width:auto; vertical-align:top;" />
+    <label for="node-input-showEmail" style="width:70%;">Show email</label>
+  </div>
+  <div class="form-row">
+    <label>&nbsp;</label>
+    <input type="checkbox" id="node-input-showRole" style="display:inline-block; width:auto; vertical-align:top;" />
+    <label for="node-input-showRole" style="width:70%;">Show role</label>
+  </div>
+  <div class="form-row">
+    <label>&nbsp;</label>
+    <input type="checkbox" id="node-input-showSignOut" style="display:inline-block; width:auto; vertical-align:top;" />
+    <label for="node-input-showSignOut" style="width:70%;">Show sign-out button</label>
+  </div>
+  <div class="form-row">
+    <label>&nbsp;</label>
+    <input type="checkbox" id="node-input-showPushToggle" style="display:inline-block; width:auto; vertical-align:top;" />
+    <label for="node-input-showPushToggle" style="width:70%;">Include push notifications switch</label>
+  </div>
+  <div class="form-row nrc-row-push">
+    <label for="node-input-pushLabel"><i class="fa fa-bell-o"></i> Push label</label>
+    <input type="text" id="node-input-pushLabel" placeholder="Push Notifications" />
+  </div>
+  <div class="form-row nrc-row-push">
+    <label>&nbsp;</label>
+    <input type="checkbox" id="node-input-showPushStatus" style="display:inline-block; width:auto; vertical-align:top;" />
+    <label for="node-input-showPushStatus" style="width:70%;">Show push status helper text</label>
+  </div>
+  <div class="form-row nrc-row-push">
+    <label>&nbsp;</label>
+    <input type="checkbox" id="node-input-autoSyncPush" style="display:inline-block; width:auto; vertical-align:top;" />
+    <label for="node-input-autoSyncPush" style="width:70%;">Automatically sync existing browser push subscription</label>
+  </div>
+</script>
+
+<script type="text/html" data-help-name="ui-nr-connect-profile">
+  <p>Dashboard 2.0 widget displaying the currently signed-in NR Connect user profile, browser push notification toggle, and sign-out action.</p>
+  <h3>Placements</h3>
+  <ul>
+    <li><b>In group</b>: Renders a compact profile card inside the selected Dashboard 2.0 group.</li>
+    <li><b>App bar (top-right)</b>: Renders an avatar button in the Dashboard 2.0 top bar that opens a profile menu on every page. Requires the dashboard title bar to be visible (not hidden).</li>
+  </ul>
+  <h3>Settings</h3>
+  <ul>
+    <li><b>Show email / Show role / Show sign-out button</b>: Toggle individual profile details and actions.</li>
+    <li><b>Include push notifications switch</b>: Shows or hides the push opt-in toggle, along with its custom <b>Push label</b> and <b>Show push status helper text</b>.</li>
+    <li><b>Automatically sync existing browser push subscription</b>: When enabled, browsers that already granted notification permission silently re-sync their push token with NR Connect when the dashboard loads.</li>
+  </ul>
+  <h3>Push Notifications</h3>
+  <p>When signed in via NR Connect and push is enabled on the portal, users can toggle OS browser push notifications directly from this widget. Signing out automatically unregisters the current browser's push subscription.</p>
+  <p>When accessed locally without NR Connect edge authentication, the widget displays a neutral "Local access" state without push controls or a sign-out button.</p>
+  <h3>Outputs</h3>
+  <dl class="message-properties">
+    <dt>topic <span class="property-type">string</span></dt>
+    <dd><code>"push"</code> when a foreground push message arrives, or <code>"push_subscribed"</code> / <code>"push_unsubscribed"</code> on toggle.</dd>
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>Notification payload or subscription status details (<code>{ subscribed }</code>).</dd>
+  </dl>
+</script>

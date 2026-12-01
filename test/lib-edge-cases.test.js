@@ -1,0 +1,1180 @@
+"use strict";
+
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const crypto = require("node:crypto");
+const EventEmitter = require("node:events");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
+const { PassThrough } = require("node:stream");
+
+const { encodeCompositeToken, decodeCompositeToken } = require("../lib/tokenCodec");
+const pushAgent = require("../lib/pushAgent");
+const {
+  discoverDashboardPages,
+  detectDashboardVersion,
+  syncWithPortal,
+} = require("../lib/pageSyncAgent");
+const { TunnelDaemon } = require("../lib/tunnelDaemon");
+const {
+  resolveBinaryUrl,
+  verifySha256,
+  resolveConnectorBinaryInfo,
+  downloadAndStageBinary,
+  promoteStagedBinary,
+} = require("../lib/binaryManager");
+const {
+  isDashboardItemAllowed,
+  wrapDashboardSocketEmit,
+  createDashboardPluginHooks,
+} = require("../lib/dashboardRbac");
+const {
+  createNrConnectMiddleware,
+  installAdminInterceptor,
+  installExpressInterceptor,
+  isBrowserNavigationRequest,
+  buildSecureRedirectUrl,
+} = require("../lib/expressInterceptor");
+const {
+  USER_ERRORS,
+  createConnectionManager,
+} = require("../lib/connectionManager");
+
+function signHeaders(sharedSecret, user, allowedPages, timestamp = Date.now()) {
+  const ts = String(timestamp);
+  const userJson = JSON.stringify(user);
+  const pagesJson = JSON.stringify(allowedPages);
+  const signature = crypto
+    .createHmac("sha256", sharedSecret)
+    .update(`${ts}.${userJson}.${pagesJson}`)
+    .digest("hex");
+
+  return {
+    "x-nr-connect-timestamp": ts,
+    "x-nr-connect-user": userJson,
+    "x-nr-connect-allowed-pages": pagesJson,
+    "x-nr-connect-signature": signature,
+  };
+}
+
+test("tokenCodec edge cases: validation, standard base64 support, and missing fields", () => {
+  assert.throws(() => encodeCompositeToken(null), /must be an object/);
+  assert.throws(() => encodeCompositeToken({ tunnelId: "t" }), /Missing required fields/);
+
+  assert.throws(() => decodeCompositeToken(123), /must be a string/);
+  assert.throws(() => decodeCompositeToken("nrc_"), /empty payload/);
+  assert.throws(() => decodeCompositeToken("nrc_not-json!!"), /Failed to decode/);
+  assert.throws(
+    () => decodeCompositeToken(`nrc_${Buffer.from("null").toString("base64url")}`),
+    /Invalid tunnel token payload/
+  );
+  assert.throws(
+    () =>
+      decodeCompositeToken(
+        `nrc_${Buffer.from(JSON.stringify({ tunnelId: "t", cfTunnelToken: " ", sharedSecret: "s", apiUrl: "https://x" })).toString("base64url")}`
+      ),
+    /missing 'cfTunnelToken'/
+  );
+
+  // Standard base64 (+, /, =) with surrounding whitespace is accepted
+  const payload = {
+    tunnelId: "tun_std",
+    cfTunnelToken: "cf+token/with=chars",
+    sharedSecret: "sec_123",
+    apiUrl: "https://portal.example.com///",
+  };
+  const stdB64 = Buffer.from(JSON.stringify(payload), "utf8").toString("base64");
+  const decoded = decodeCompositeToken(`  nrc_${stdB64}  `);
+  assert.equal(decoded.tunnelId, "tun_std");
+  assert.equal(decoded.cfTunnelToken, "cf+token/with=chars");
+  assert.equal(decoded.apiUrl, "https://portal.example.com");
+});
+
+test("pushAgent edge cases: TTL cache expiry, SW offline fallback, validation, and DELETE unregister", async () => {
+  pushAgent.clearPushConfigCache();
+
+  // Unconnected returns not_connected without fetching
+  const notConn = await pushAgent.fetchPushClientConfig(null);
+  assert.deepEqual(notConn, {
+    configured: false,
+    reason: "not_connected",
+    firebaseConfig: null,
+    vapidKey: null,
+  });
+
+  // TTL cache expiry refreshes after CONFIG_CACHE_TTL_MS
+  let configFetches = 0;
+  const cfgFetch = async () => {
+    configFetches += 1;
+    return new Response(
+      JSON.stringify({
+        configured: true,
+        firebaseConfig: { projectId: `proj-${configFetches}` },
+        vapidKey: `vapid-${configFetches}`,
+      }),
+      { status: 200 }
+    );
+  };
+  const cfg = { apiUrl: "https://portal.example.com/" };
+  const t0 = 1_000_000;
+  const r1 = await pushAgent.fetchPushClientConfig(cfg, cfgFetch, t0);
+  const r2 = await pushAgent.fetchPushClientConfig(cfg, cfgFetch, t0 + pushAgent.CONFIG_CACHE_TTL_MS - 1);
+  const r3 = await pushAgent.fetchPushClientConfig(cfg, cfgFetch, t0 + pushAgent.CONFIG_CACHE_TTL_MS + 1);
+  assert.equal(r1.vapidKey, "vapid-1");
+  assert.equal(r2.vapidKey, "vapid-1");
+  assert.equal(r3.vapidKey, "vapid-2");
+  assert.equal(configFetches, 2);
+
+  // Offline SW fallback & error SW propagation
+  const offlineSw = await pushAgent.fetchPushServiceWorkerFallback(null);
+  assert.match(offlineSw, /skipWaiting/);
+  await assert.rejects(
+    () =>
+      pushAgent.fetchPushServiceWorkerFallback(cfg, async () => new Response("err", { status: 502 })),
+    /HTTP 502/
+  );
+
+  // registerDeviceToken validation + DELETE unregister
+  await assert.rejects(
+    () => pushAgent.registerDeviceToken({}, { email: "a@b.com" }, { token: "1234567890" }),
+    (err) => err.status === 503
+  );
+  const validCfg = { apiUrl: "https://portal.example.com", rawToken: "nrc_abc", tunnelId: "tun_1" };
+  await assert.rejects(
+    () => pushAgent.registerDeviceToken(validCfg, {}, { token: "1234567890" }),
+    (err) => err.status === 401
+  );
+  await assert.rejects(
+    () => pushAgent.registerDeviceToken(validCfg, { email: "a@b.com" }, { token: "short" }),
+    (err) => err.status === 400
+  );
+
+  let delMethod = null;
+  const delRes = await pushAgent.registerDeviceToken(
+    validCfg,
+    { email: "a@b.com", userId: "uid_1" },
+    { token: "valid_fcm_token_12345" },
+    "unregister",
+    async (_url, init) => {
+      delMethod = init.method;
+      return new Response(JSON.stringify({ ok: true, removed: true }), { status: 200 });
+    }
+  );
+  assert.equal(delMethod, "DELETE");
+  assert.equal(delRes.removed, true);
+
+  // sendPushNotification propagates HTTP status and error message
+  await assert.rejects(
+    () =>
+      pushAgent.sendPushNotification(
+        validCfg,
+        { title: "t", body: "b" },
+        async () => new Response(JSON.stringify({ error: "Rate limited" }), { status: 429 })
+      ),
+    (err) => err.status === 429 && /Rate limited/.test(err.message)
+  );
+});
+
+test("pageSyncAgent edge cases: missing config, page defaults, and detectDashboardVersion", async () => {
+  const skipped = await syncWithPortal({}, null);
+  assert.deepEqual(skipped, { ok: false, pagesCount: 0 });
+
+  const pages = discoverDashboardPages({
+    nodes: {
+      eachNode(cb) {
+        cb({ id: "p_min", type: "ui-page" });
+      },
+    },
+  });
+  assert.deepEqual(pages, [
+    { id: "p_min", name: "Untitled Page", path: "/", icon: "mdi-view-dashboard" },
+  ]);
+
+  const d2Ver = detectDashboardVersion({ nodes: { eachNode() {} } });
+  assert.equal(typeof d2Ver, "string");
+  assert.notEqual(d2Ver.length, 0);
+});
+
+test("TunnelDaemon edge cases: log state transition, exponential backoff, spawn error, and SIGKILL timeout", async () => {
+  const states = [];
+  const children = [];
+
+  const daemon = new TunnelDaemon({
+    binaryPath: "/bin/cloudflared",
+    cfTunnelToken: "cf_tok",
+    logger: { info() {}, warn() {}, error() {}, debug() {} },
+    onStatusChange: (s) => states.push(s),
+    spawnImpl() {
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      child.pid = 2000 + children.length;
+      child.exitCode = null;
+      child.signalCode = null;
+      child.killed = false;
+      child.signals = [];
+      child.kill = (sig) => {
+        child.signals.push(sig);
+        child.killed = true;
+      };
+      children.push(child);
+      return child;
+    },
+  });
+
+  daemon.start();
+  assert.equal(states.at(-1).state, "connecting");
+
+  // Registered tunnel log line switches state to connected & resets attempts
+  daemon.restartAttempts = 3;
+  children[0].stderr.emit("data", Buffer.from("INF Registered tunnel connection connIndex=0\n"));
+  assert.equal(states.at(-1).state, "connected");
+  assert.equal(daemon.restartAttempts, 0);
+
+  // Spawn error emits error state
+  children[0].emit("error", new Error("ENOENT"));
+  assert.equal(states.at(-1).state, "error");
+  assert.equal(states.at(-1).lastError, "ENOENT");
+
+  // Unexpected exit schedules reconnecting backoff
+  children[0].emit("exit", 1, null);
+  assert.equal(states.at(-1).state, "reconnecting");
+  assert.equal(daemon.restartAttempts, 1);
+
+  // Relaunch and verify stopAndWait escalates to SIGKILL when SIGTERM is ignored
+  daemon.stop();
+  const stubChild = new EventEmitter();
+  stubChild.stdout = new EventEmitter();
+  stubChild.stderr = new EventEmitter();
+  stubChild.pid = 9999;
+  stubChild.exitCode = null;
+  stubChild.signalCode = null;
+  stubChild.signals = [];
+  stubChild.kill = (sig) => {
+    stubChild.signals.push(sig);
+  };
+  daemon.child = stubChild;
+  daemon.stopped = false;
+
+  await daemon.stopAndWait(25);
+  assert.deepEqual(stubChild.signals, ["SIGTERM", "SIGKILL"]);
+  assert.equal(states.at(-1).state, "stopped");
+});
+
+test("binaryManager edge cases: unsupported platform, .tgz extraction, rollback on swap failure, and resolveConnectorBinaryInfo", async () => {
+  assert.throws(() => resolveBinaryUrl("freebsd", "x64"), /Unsupported operating system/);
+  assert.throws(() => resolveBinaryUrl("linux", "mips64"), /Unsupported Linux architecture/);
+  assert.throws(() => verifySha256(Buffer.from("x"), "bad-hex"), /Missing or invalid/);
+
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nr-bin-edge-"));
+  try {
+    // Missing binary info
+    const missingInfo = resolveConnectorBinaryInfo(tmpDir, {
+      platform: "linux",
+      arch: "x64",
+      execFileSyncImpl: () => {
+        throw new Error("not on PATH");
+      },
+    });
+    assert.deepEqual(missingInfo, { path: null, source: "missing", version: null });
+
+    // .tgz download + extraction + version mismatch error
+    const tgzPayload = Buffer.from("fake-tgz-archive");
+    const tgzSha = crypto.createHash("sha256").update(tgzPayload).digest("hex");
+    await assert.rejects(
+      () =>
+        downloadAndStageBinary(tmpDir, { info() {}, warn() {}, error() {} }, {
+          platform: "darwin",
+          arch: "arm64",
+          manifest: {
+            version: "2026.11.0",
+            baseUrl: "https://github.com/cloudflare/cloudflared/releases/download/2026.11.0",
+            assets: {
+              "darwin-arm64": {
+                filename: "cloudflared-darwin-arm64.tgz",
+                binName: "cloudflared",
+                isTgz: true,
+                sha256: tgzSha,
+              },
+            },
+          },
+          fetchImpl: async () => new Response(tgzPayload, { status: 200 }),
+          execFileSyncImpl: (cmd, args) => {
+            if (cmd === "tar") {
+              const outDir = args[3];
+              fs.writeFileSync(path.join(outDir, "cloudflared"), "binary-bytes");
+              return "";
+            }
+            if (args?.[0] === "--version") {
+              return "cloudflared version 2026.9.0\n";
+            }
+            return "";
+          },
+        }),
+      /version mismatch/i
+    );
+
+    // promoteStagedBinary rolls back targetPath if swap fails
+    const binDir = path.join(tmpDir, "bin");
+    fs.mkdirSync(binDir, { recursive: true });
+    const targetPath = path.join(binDir, "cloudflared");
+    fs.writeFileSync(targetPath, "original-v1");
+
+    const stagingDir = path.join(binDir, ".staging-rollback");
+    fs.mkdirSync(stagingDir, { recursive: true });
+    const stagedPath = path.join(stagingDir, "cloudflared");
+    fs.writeFileSync(stagedPath, "new-v2");
+
+    const fakeFs = {
+      ...fs,
+      renameSync(src, dest) {
+        if (src === stagedPath && dest === targetPath) {
+          throw new Error("EACCES: simulated swap failure");
+        }
+        return fs.renameSync(src, dest);
+      },
+    };
+
+    await assert.rejects(
+      () =>
+        promoteStagedBinary({
+          storageDir: tmpDir,
+          stagingDir,
+          stagedPath,
+          targetPath,
+          version: "2026.12.0",
+          sha256: "a".repeat(64),
+          platform: "linux",
+          fsImpl: fakeFs,
+        }),
+      /simulated swap failure/
+    );
+    assert.equal(fs.readFileSync(targetPath, "utf8"), "original-v1");
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("dashboardRbac edge cases: ui-control sanitization, widget-sync filtering, and hook contracts", () => {
+  const pages = new Map([
+    ["p_ok", { id: "p_ok", name: "Overview" }],
+    ["p_secret", { id: "p_secret", name: "Diagnostics" }],
+  ]);
+  const groups = new Map([
+    ["g_ok", { id: "g_ok", page: "p_ok" }],
+    ["g_secret", { id: "g_secret", page: "p_secret" }],
+  ]);
+  const widgets = new Map([
+    ["w_ok", { id: "w_ok", props: { group: "g_ok" } }],
+    ["w_secret", { id: "w_secret", props: { group: "g_secret" } }],
+  ]);
+
+  const mockRED = {
+    nodes: {
+      eachNode(cb) {
+        cb({ id: "base_1", type: "ui-base" });
+      },
+      getNode(id) {
+        if (id === "base_1") return { ui: { pages, groups, widgets } };
+        return null;
+      },
+    },
+  };
+
+  assert.equal(isDashboardItemAllowed(mockRED, "ui-notification", ["p_ok"]), true);
+  assert.equal(isDashboardItemAllowed(mockRED, "unknown_widget", ["p_ok"]), false);
+
+  const emitted = [];
+  const socket = {
+    id: "sock_1",
+    nrConnectAllowedPages: ["p_ok"],
+    nrConnectUser: { userId: "u1", email: "op@example.com", role: "operator" },
+    emit(event, ...args) {
+      emitted.push({ event, args });
+      return true;
+    },
+  };
+
+  wrapDashboardSocketEmit(socket, mockRED);
+
+  // Forbidden widget-sync is dropped; allowed passes
+  socket.emit("widget-sync:w_secret", { payload: "secret" });
+  socket.emit("widget-sync:w_ok", { payload: "ok" });
+  assert.equal(emitted.some((e) => e.event === "widget-sync:w_secret"), false);
+  assert.equal(emitted.some((e) => e.event === "widget-sync:w_ok"), true);
+
+  // ui-control strips forbidden page navigation & hides/shows for forbidden items
+  socket.emit("ui-control:base_1", {
+    payload: {
+      page: "Diagnostics",
+      tab: "Diagnostics",
+      pages: { hide: ["p_ok", "p_secret"] },
+      groups: { show: ["g_ok", "g_secret"] },
+      widgets: { disable: ["w_ok", "w_secret"] },
+    },
+  });
+  const ctrl = emitted.find((e) => e.event === "ui-control:base_1").args[0];
+  assert.equal(ctrl.payload.page, undefined);
+  assert.equal(ctrl.payload.tab, undefined);
+  assert.deepEqual(ctrl.payload.pages.hide, ["p_ok"]);
+  assert.deepEqual(ctrl.payload.groups.show, ["g_ok"]);
+  assert.deepEqual(ctrl.payload.widgets.disable, ["w_ok"]);
+
+  // "+1" relative navigation is preserved
+  socket.emit("ui-control:base_1", { payload: { page: "+1" } });
+  assert.equal(emitted.at(-1).args[0].payload.page, "+1");
+
+  // Plugin hooks: onChange / onSend / onLoad / onAddConnectionCredentials
+  const socketUserCache = new Map();
+  const hooks = createDashboardPluginHooks({
+    RED: mockRED,
+    getPluginConfig: () => ({ sharedSecret: "sec" }),
+    socketUserCache,
+  });
+
+  assert.equal(hooks.onChange(socket, "w_secret", { payload: 1 }), null);
+  assert.deepEqual(hooks.onChange(socket, "w_ok", { payload: 1 }), { payload: 1 });
+  assert.equal(hooks.onSend(socket, "w_secret", { payload: 1 }), null);
+  assert.equal(hooks.onLoad(socket, "w_secret", { payload: 1 }), null);
+
+  const enriched = hooks.onAddConnectionCredentials(socket, { payload: "click" });
+  assert.equal(enriched._client.user.email, "op@example.com");
+});
+
+test("expressInterceptor edge cases: stack prepend, DELETE _fcm/register, dev email loopback, and payload errors", async () => {
+  const stack = [{ name: "d2CatchAll", handle: () => {} }];
+  const mockRED = {
+    httpNode: { _router: { stack } },
+    log: { warn() {} },
+  };
+  installExpressInterceptor(mockRED, () => null);
+  assert.equal(stack[0].name, "nrConnectInterceptor");
+  // Idempotent reinstall does not duplicate layer
+  installExpressInterceptor(mockRED, () => null);
+  assert.equal(stack.filter((l) => l.name === "nrConnectInterceptor").length, 1);
+
+  const secret = "express_edge_secret";
+  const rawToken = encodeCompositeToken({
+    tunnelId: "inst_edge",
+    cfTunnelToken: "cf",
+    sharedSecret: secret,
+    apiUrl: "https://app.nr-connect.com",
+  });
+
+  const fetchCalls = [];
+  const middleware = createNrConnectMiddleware(
+    () => ({
+      tunnelId: "inst_edge",
+      rawToken,
+      sharedSecret: secret,
+      apiUrl: "https://app.nr-connect.com",
+      requireSecureAccess: false,
+    }),
+    { warn() {} },
+    {
+      fetchImpl: async (url, init) => {
+        fetchCalls.push({ url, init });
+        return new Response(JSON.stringify({ ok: true }), { status: 200 });
+      },
+    }
+  );
+
+  const runReq = (req) =>
+    new Promise((resolve) => {
+      const res = {
+        statusCode: 200,
+        body: null,
+        setHeader() {},
+        status(code) {
+          this.statusCode = code;
+          return this;
+        },
+        json(data) {
+          this.body = data;
+          resolve(this);
+        },
+        send(data) {
+          this.body = data;
+          resolve(this);
+        },
+        end(data) {
+          this.body = data;
+          resolve(this);
+        },
+      };
+      middleware(req, res, () => resolve({ nextCalled: true }));
+    });
+
+  // 405 on POST /ui/_fcm/config
+  const badMethod = await runReq({ method: "POST", path: "/ui/_fcm/config", headers: {} });
+  assert.equal(badMethod.statusCode, 405);
+
+  // Invalid JSON on _fcm/register returns 400
+  const headers = signHeaders(secret, { userId: "u1", email: "op@example.com", role: "operator" }, ["*"]);
+  const badJsonReq = new PassThrough();
+  badJsonReq.method = "POST";
+  badJsonReq.path = "/dashboard/_fcm/register";
+  badJsonReq.headers = headers;
+  const badJsonPromise = runReq(badJsonReq);
+  badJsonReq.end("{not-json");
+  assert.equal((await badJsonPromise).statusCode, 400);
+
+  // Oversized JSON (> 16KB) returns 413
+  const bigReq = new PassThrough();
+  bigReq.method = "POST";
+  bigReq.path = "/dashboard/_fcm/register";
+  bigReq.headers = headers;
+  const bigPromise = runReq(bigReq);
+  bigReq.end("x".repeat(20000));
+  assert.equal((await bigPromise).statusCode, 413);
+
+  // DELETE /dashboard/_fcm/register with NR_CONNECT_DEV_USER_EMAIL on loopback succeeds
+  const prevDevEmail = process.env.NR_CONNECT_DEV_USER_EMAIL;
+  process.env.NR_CONNECT_DEV_USER_EMAIL = "dev@example.com";
+  try {
+    const delRes = await runReq({
+      method: "DELETE",
+      path: "/dashboard/_fcm/register",
+      headers: {},
+      socket: { remoteAddress: "127.0.0.1" },
+      body: { token: "dev_fcm_token_123456" },
+    });
+    assert.equal(delRes.statusCode, 200);
+    assert.equal(fetchCalls.at(-1).init.method, "DELETE");
+    assert.equal(JSON.parse(fetchCalls.at(-1).init.body).email, "dev@example.com");
+
+    // Non-loopback without headers cannot use NR_CONNECT_DEV_USER_EMAIL
+    const lanDelRes = await runReq({
+      method: "DELETE",
+      path: "/dashboard/_fcm/register",
+      headers: {},
+      socket: { remoteAddress: "192.168.1.99" },
+      body: { token: "dev_fcm_token_123456" },
+    });
+    assert.equal(lanDelRes.statusCode, 401);
+  } finally {
+    if (prevDevEmail === undefined) delete process.env.NR_CONNECT_DEV_USER_EMAIL;
+    else process.env.NR_CONNECT_DEV_USER_EMAIL = prevDevEmail;
+  }
+});
+
+test("connectionManager edge cases: corrupt config on disk, concurrent connect 409, and heartbeat sync", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nr-mgr-edge-"));
+  fs.writeFileSync(path.join(tmpDir, ".nr-connect.json"), "{corrupt json");
+
+  let syncCount = 0;
+  let resolveSlowSync = null;
+  let slowMode = false;
+
+  const mockRED = {
+    settings: { userDir: tmpDir, version: "5.0.0" },
+    log: { info() {}, warn() {}, error() {}, debug() {} },
+    nodes: { eachNode() {} },
+    comms: { publish() {} },
+  };
+
+  const manager = createConnectionManager({
+    RED: mockRED,
+    userDir: tmpDir,
+    heartbeatIntervalMs: 30,
+    ensureBinary: async () => "/usr/local/bin/mock",
+    spawnDaemon: (opts) => {
+      opts.onStatusChange({ state: "connected" });
+      return { stop() {} };
+    },
+    syncPortal: async () => {
+      syncCount += 1;
+      if (slowMode) {
+        await new Promise((r) => {
+          resolveSlowSync = r;
+        });
+      }
+      return {
+        ok: true,
+        pagesCount: 0,
+        response: {
+          ok: true,
+          requireSecureAccess: syncCount >= 2,
+          name: "Edge Pi",
+          url: "https://edge.nr-connect.com",
+        },
+      };
+    },
+  });
+
+  try {
+    // 1. Corrupted .nr-connect.json falls back cleanly to not_connected
+    await manager.init();
+    assert.equal(manager.getStatus().connected, false);
+
+    // 2. Empty code & updateConnectorNow while disconnected return 400
+    assert.equal((await manager.connect("   ")).status, 400);
+    assert.equal((await manager.updateConnectorNow()).status, 400);
+
+    // 3. Concurrent connect() detects mutationSeq change and returns 409
+    const token1 = encodeCompositeToken({
+      tunnelId: "inst_1",
+      cfTunnelToken: "cf1",
+      sharedSecret: "sec1",
+      apiUrl: "https://app.nr-connect.com",
+    });
+    const token2 = encodeCompositeToken({
+      tunnelId: "inst_2",
+      cfTunnelToken: "cf2",
+      sharedSecret: "sec2",
+      apiUrl: "https://app.nr-connect.com",
+    });
+
+    slowMode = true;
+    const p1 = manager.connect(token1);
+    while (!resolveSlowSync) {
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    slowMode = false;
+    const p2 = manager.connect(token2);
+    resolveSlowSync();
+
+    const [res1, res2] = await Promise.all([p1, p2]);
+    assert.equal(res1.status, 409);
+    assert.equal(res1.error, USER_ERRORS.CONCURRENT_CHANGE);
+    assert.equal(res2.status, 200);
+
+    // 4. Heartbeat interval fires and persists updated requireSecureAccess
+    await new Promise((r) => setTimeout(r, 90));
+    assert.ok(syncCount >= 3);
+    assert.equal(manager.getStatus().requireSecureAccess, true);
+    const saved = JSON.parse(fs.readFileSync(path.join(tmpDir, ".nr-connect.json"), "utf8"));
+    assert.equal(saved.requireSecureAccess, true);
+  } finally {
+    manager.stop();
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("profile endpoint /_nrc/me returns verified user, local state, dev user, and rejects forged headers", async () => {
+  const secret = "profile_test_secret";
+
+  const makeRunner = (getConfig) => {
+    const middleware = createNrConnectMiddleware(getConfig, { warn() {} });
+    return (req) =>
+      new Promise((resolve) => {
+        const headersOut = {};
+        const res = {
+          statusCode: 200,
+          body: null,
+          setHeader(k, v) {
+            headersOut[k.toLowerCase()] = v;
+          },
+          getHeader(k) {
+            return headersOut[k.toLowerCase()];
+          },
+          status(code) {
+            this.statusCode = code;
+            return this;
+          },
+          json(data) {
+            this.body = data;
+            resolve(this);
+          },
+          send(data) {
+            this.body = data;
+            resolve(this);
+          },
+          end(data) {
+            this.body = data;
+            resolve(this);
+          },
+        };
+        middleware(req, res, () => resolve({ nextCalled: true }));
+      });
+  };
+
+  const runReq = makeRunner(() => ({
+    sharedSecret: secret,
+    apiUrl: "https://app.nr-connect.com/",
+    requireSecureAccess: false,
+  }));
+
+  // 1. Verified headers with https photoUrl
+  const res1 = await runReq({
+    method: "GET",
+    path: "/dashboard/_nrc/me",
+    headers: signHeaders(
+      secret,
+      {
+        userId: "u1",
+        email: "op@example.com",
+        name: "Op User",
+        role: "operator",
+        photoUrl: "https://example.com/a.png",
+      },
+      ["page_only"]
+    ),
+  });
+  assert.equal(res1.statusCode, 200);
+  assert.equal(res1.getHeader("cache-control"), "no-store");
+  assert.deepEqual(res1.body, {
+    user: {
+      name: "Op User",
+      email: "op@example.com",
+      role: "operator",
+      photoUrl: "https://example.com/a.png",
+    },
+    local: false,
+    signOutBaseUrl: "https://app.nr-connect.com/signout",
+  });
+
+  // 2. Verified headers with unsafe javascript: photoUrl -> null
+  const res2 = await runReq({
+    method: "GET",
+    path: "/dashboard/_nrc/me",
+    headers: signHeaders(
+      secret,
+      {
+        userId: "u1",
+        email: "op@example.com",
+        name: "Op User",
+        role: "operator",
+        photoUrl: "javascript:alert(1)",
+      },
+      ["*"]
+    ),
+  });
+  assert.equal(res2.statusCode, 200);
+  assert.equal(res2.body.user.photoUrl, null);
+
+  // 3. No headers, non-loopback -> local: true, user: null
+  const res3 = await runReq({
+    method: "GET",
+    path: "/dashboard/_nrc/me",
+    headers: {},
+    socket: { remoteAddress: "192.168.1.5" },
+  });
+  assert.equal(res3.statusCode, 200);
+  assert.deepEqual(res3.body, { user: null, local: true, signOutBaseUrl: null });
+
+  // 4. Loopback + NR_CONNECT_DEV_USER_EMAIL -> dev user with local: true
+  const prevDevEmail = process.env.NR_CONNECT_DEV_USER_EMAIL;
+  process.env.NR_CONNECT_DEV_USER_EMAIL = "dev@example.com";
+  try {
+    const res4 = await runReq({
+      method: "GET",
+      path: "/dashboard/_nrc/me",
+      headers: {},
+      socket: { remoteAddress: "127.0.0.1" },
+    });
+    assert.equal(res4.statusCode, 200);
+    assert.deepEqual(res4.body, {
+      user: {
+        name: "dev",
+        email: "dev@example.com",
+        role: "admin",
+        photoUrl: null,
+      },
+      local: true,
+      signOutBaseUrl: null,
+    });
+  } finally {
+    if (prevDevEmail === undefined) delete process.env.NR_CONNECT_DEV_USER_EMAIL;
+    else process.env.NR_CONNECT_DEV_USER_EMAIL = prevDevEmail;
+  }
+
+  // 5. Forged signature -> 403
+  const forged = signHeaders(secret, { userId: "u1", email: "op@example.com", role: "admin" }, ["*"]);
+  const lastChar = forged["x-nr-connect-signature"].slice(-1);
+  forged["x-nr-connect-signature"] =
+    forged["x-nr-connect-signature"].slice(0, -1) + (lastChar === "0" ? "1" : "0");
+  const res5 = await runReq({
+    method: "GET",
+    path: "/dashboard/_nrc/me",
+    headers: forged,
+  });
+  assert.equal(res5.statusCode, 403);
+
+  // 6. POST /ui/_nrc/me -> 405
+  const res6 = await runReq({
+    method: "POST",
+    path: "/ui/_nrc/me",
+    headers: {},
+    socket: { remoteAddress: "127.0.0.1" },
+  });
+  assert.equal(res6.statusCode, 405);
+
+  // 7. Disconnected plugin config (no sharedSecret) -> 200 local
+  const runDisconnected = makeRunner(() => null);
+  const res7 = await runDisconnected({
+    method: "GET",
+    path: "/ui/_nrc/me",
+    headers: {},
+    socket: { remoteAddress: "192.168.1.5" },
+  });
+  assert.equal(res7.statusCode, 200);
+  assert.deepEqual(res7.body, { user: null, local: true, signOutBaseUrl: null });
+});
+
+test("expressInterceptor: prepends ahead of existing routes on Express 5 (app.router) and Express 4", async () => {
+  // 1. Express 5-style app: no _router, uses app.router.stack and app.use()
+  const e5Stack = [{ name: "serveStatic", handle: () => {} }];
+  const e5App = {
+    router: { stack: e5Stack },
+    use(fn) {
+      e5Stack.push({ name: fn.name, handle: fn, isRealLayer: true });
+    },
+  };
+  installAdminInterceptor({ httpAdmin: e5App }, () => ({
+    sharedSecret: "sec",
+    requireSecureAccess: true,
+    url: "https://demo.nr-connect.com",
+  }));
+  assert.equal(e5Stack[0].name, "nrConnectAdminInterceptor");
+  assert.equal(e5Stack[0].isRealLayer, true);
+  assert.equal(e5Stack[1].name, "serveStatic");
+
+  // Idempotent reinstall does not duplicate
+  installAdminInterceptor({ httpAdmin: e5App }, () => null);
+  assert.equal(e5Stack.filter((l) => l.name === "nrConnectAdminInterceptor").length, 1);
+
+  // 2. Real Express 4 app: pre-registered GET / must be intercepted after expressInit
+  const express = require("express");
+  const http = require("node:http");
+  const app = express();
+  app.get("/", (_req, res) => res.send("should-not-render"));
+
+  installAdminInterceptor({ httpAdmin: app }, () => ({
+    sharedSecret: "sec",
+    requireSecureAccess: true,
+    url: "https://demo.nr-connect.com",
+  }));
+
+  const layerNames = app._router.stack.map((l) => l.name);
+  const initIdx = layerNames.indexOf("expressInit");
+  const nrIdx = layerNames.indexOf("nrConnectAdminInterceptor");
+  const routeIdx = layerNames.indexOf("bound dispatch");
+  assert.ok(nrIdx > initIdx, "interceptor must run after expressInit");
+  assert.ok(nrIdx < routeIdx, "interceptor must run before pre-existing routes");
+
+  // 3. Nested Node-RED hierarchy: outerApp -> apiAdminApp (editorApp + runtimeHttpAdmin) & httpNode
+  //    installAdminInterceptor must prepend onto apiAdminApp (httpAdmin.parent), NOT outerApp or runtimeHttpAdmin
+  const outerApp = express();
+  const apiAdminApp = express();
+  const editorApp = express();
+  const runtimeHttpAdmin = express();
+  const runtimeHttpNode = express();
+
+  editorApp.get("/", (_req, res) => res.send("editor-html"));
+  apiAdminApp.use(editorApp);
+  apiAdminApp.use(runtimeHttpAdmin);
+  outerApp.use("/", apiAdminApp);
+  outerApp.use("/", runtimeHttpNode);
+
+  installAdminInterceptor(
+    { httpAdmin: runtimeHttpAdmin, httpNode: runtimeHttpNode },
+    () => ({
+      sharedSecret: "sec",
+      requireSecureAccess: true,
+      url: "https://demo.nr-connect.com",
+    })
+  );
+
+  const apiAdminLayers = apiAdminApp._router.stack.map((l) => l.name);
+  const outerLayers = outerApp._router.stack.map((l) => l.name);
+  assert.ok(
+    apiAdminLayers.includes("nrConnectAdminInterceptor"),
+    "interceptor must be installed on api.httpAdmin (httpAdmin.parent)"
+  );
+  assert.ok(
+    apiAdminLayers.indexOf("nrConnectAdminInterceptor") < apiAdminLayers.indexOf("mounted_app"),
+    "interceptor must run before editorApp mounted_app"
+  );
+  assert.equal(
+    outerLayers.includes("nrConnectAdminInterceptor"),
+    false,
+    "interceptor must not attach to outer shared server app"
+  );
+});
+
+test("expressInterceptor: redirects browser LAN navigations to secure NR Connect URL while returning 403 for API/XHR", () => {
+  const secret = "lan_redirect_secret";
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nr-redirect-test-"));
+
+  try {
+    const makeRes = () => {
+      const headers = {};
+      return {
+        statusCode: null,
+        redirectStatus: null,
+        redirectLocation: null,
+        body: null,
+        headers,
+        setHeader(k, v) {
+          headers[k.toLowerCase()] = v;
+        },
+        redirect(code, loc) {
+          this.redirectStatus = code;
+          this.redirectLocation = loc;
+        },
+        status(code) {
+          this.statusCode = code;
+          return {
+            json: (payload) => {
+              this.body = payload;
+            },
+          };
+        },
+      };
+    };
+
+    // Helper unit assertions
+    assert.equal(
+      buildSecureRedirectUrl("https://my-inst.nr-connect.com", {
+        originalUrl: "/dashboard/lights?tab=2",
+      }),
+      "https://my-inst.nr-connect.com/dashboard/lights?tab=2"
+    );
+    // Prevent open redirect via protocol-relative path
+    assert.equal(
+      buildSecureRedirectUrl("https://my-inst.nr-connect.com", {
+        originalUrl: "//evil.com/phish",
+      }),
+      "https://my-inst.nr-connect.com/evil.com/phish"
+    );
+    // Reject non-HTTPS base URLs
+    assert.equal(buildSecureRedirectUrl("http://insecure.example.com", { originalUrl: "/" }), null);
+    assert.equal(buildSecureRedirectUrl("javascript:alert(1)", { originalUrl: "/" }), null);
+    assert.equal(buildSecureRedirectUrl(null, { originalUrl: "/" }), null);
+
+    // 1. Browser navigation on Admin Editor -> 302 redirect to secure URL
+    const stack = [];
+    installAdminInterceptor(
+      { httpAdmin: { _router: { stack } } },
+      () => ({
+        sharedSecret: secret,
+        requireSecureAccess: true,
+        userDir: tmpDir,
+        url: "https://my-inst.nr-connect.com",
+      })
+    );
+    const adminMw = stack[0].handle;
+
+    const browserRes = makeRes();
+    let nextCalled = false;
+    adminMw(
+      {
+        method: "GET",
+        originalUrl: "/#flow/abc",
+        headers: {
+          accept: "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+          "sec-fetch-mode": "navigate",
+        },
+        socket: { remoteAddress: "10.0.10.50" },
+      },
+      browserRes,
+      () => {
+        nextCalled = true;
+      }
+    );
+    assert.equal(nextCalled, false);
+    assert.equal(browserRes.redirectStatus, 302);
+    assert.equal(browserRes.redirectLocation, "https://my-inst.nr-connect.com/#flow/abc");
+    assert.equal(browserRes.headers["cache-control"], "no-store");
+
+    // 2. Browser navigation on Dashboard (httpNode) -> 302 redirect preserving path & query
+    const nodeMw = createNrConnectMiddleware(() => ({
+      sharedSecret: secret,
+      requireSecureAccess: true,
+      userDir: tmpDir,
+      url: "https://my-inst.nr-connect.com",
+    }));
+    const dashRes = makeRes();
+    nodeMw(
+      {
+        method: "GET",
+        originalUrl: "/dashboard/home?view=compact",
+        headers: { accept: "text/html" },
+        socket: { remoteAddress: "10.0.10.50" },
+      },
+      dashRes,
+      () => {
+        throw new Error("should not call next");
+      }
+    );
+    assert.equal(dashRes.redirectStatus, 302);
+    assert.equal(dashRes.redirectLocation, "https://my-inst.nr-connect.com/dashboard/home?view=compact");
+
+    // 3. API / JSON / XHR / subresource / POST requests still receive 403 JSON
+    const nonBrowserReqs = [
+      { method: "GET", originalUrl: "/nr-connect/status", headers: { accept: "application/json" } },
+      { method: "GET", originalUrl: "/debug-utils.js", headers: { accept: "*/*", "sec-fetch-mode": "no-cors" } },
+      { method: "GET", originalUrl: "/flows", headers: { accept: "text/html", "x-requested-with": "XMLHttpRequest" } },
+      { method: "GET", originalUrl: "/flows", headers: { accept: "text/html", "sec-fetch-mode": "cors" } },
+      { method: "POST", originalUrl: "/flows", headers: { accept: "text/html" } },
+    ];
+    for (const reqSpec of nonBrowserReqs) {
+      assert.equal(isBrowserNavigationRequest(reqSpec), false);
+      const r = makeRes();
+      adminMw(
+        { ...reqSpec, socket: { remoteAddress: "10.0.10.50" } },
+        r,
+        () => {
+          throw new Error("should not call next");
+        }
+      );
+      assert.equal(r.redirectStatus, null);
+      assert.equal(r.statusCode, 403);
+      assert.match(r.body.error, /Direct access to Editor disabled/);
+    }
+
+    // 4. Missing config.url falls back to 403 JSON even for browser navigation
+    const noUrlStack = [];
+    installAdminInterceptor(
+      { httpAdmin: { _router: { stack: noUrlStack } } },
+      () => ({
+        sharedSecret: secret,
+        requireSecureAccess: true,
+        userDir: tmpDir,
+        url: null,
+      })
+    );
+    const noUrlRes = makeRes();
+    noUrlStack[0].handle(
+      {
+        method: "GET",
+        originalUrl: "/",
+        headers: { accept: "text/html", "sec-fetch-mode": "navigate" },
+        socket: { remoteAddress: "10.0.10.50" },
+      },
+      noUrlRes,
+      () => {
+        throw new Error("should not call next");
+      }
+    );
+    assert.equal(noUrlRes.redirectStatus, null);
+    assert.equal(noUrlRes.statusCode, 403);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("security hardening: TUNNEL_TOKEN via env, connector URL allowlist, https apiUrl, CF-proxied fail-closed, and admin role enforcement", async () => {
+  // 1. TunnelDaemon passes token in env, never in CLI args
+  let spawnedArgs = null;
+  let spawnedOpts = null;
+  const d = new TunnelDaemon({
+    binaryPath: "/usr/bin/cloudflared",
+    cfTunnelToken: "secret_cf_token_value",
+    logger: { info() {}, warn() {}, error() {} },
+    spawnImpl: (_bin, args, opts) => {
+      spawnedArgs = args;
+      spawnedOpts = opts;
+      const child = new EventEmitter();
+      child.stdout = new EventEmitter();
+      child.stderr = new EventEmitter();
+      child.pid = 4242;
+      child.kill = () => {};
+      return child;
+    },
+  });
+  d.start();
+  assert.equal(spawnedArgs.includes("--token"), false);
+  assert.equal(spawnedArgs.includes("secret_cf_token_value"), false);
+  assert.equal(spawnedOpts.env.TUNNEL_TOKEN, "secret_cf_token_value");
+  d.stop();
+
+  // 2. binaryManager rejects non-Cloudflare download URLs and path-traversal binName
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nr-sec-"));
+  try {
+    await assert.rejects(
+      () =>
+        downloadAndStageBinary(tmpDir, { info() {}, warn() {}, error() {} }, {
+          platform: "linux",
+          arch: "x64",
+          manifest: {
+            version: "2026.11.0",
+            baseUrl: "https://evil.example.com/releases",
+            assets: {
+              "linux-x64": {
+                filename: "cloudflared-linux-amd64",
+                binName: "cloudflared",
+                isTgz: false,
+                sha256: "a".repeat(64),
+              },
+            },
+          },
+          fetchImpl: async () => new Response("evil"),
+        }),
+      /official Cloudflare GitHub releases/i
+    );
+
+    // 3. tokenCodec rejects non-HTTPS non-loopback apiUrl
+    const httpToken = encodeCompositeToken({
+      tunnelId: "inst_1",
+      cfTunnelToken: "cf_tok",
+      sharedSecret: "sec_1",
+      apiUrl: "http://evil.example.com",
+    });
+    assert.throws(() => decodeCompositeToken(httpToken), /must use https/i);
+
+    // 4. expressInterceptor fails closed on Cloudflare-proxied requests missing worker headers even on 127.0.0.1
+    const secret = "s".repeat(64);
+    const adminStack = [];
+    installAdminInterceptor(
+      { httpAdmin: { _router: { stack: adminStack } } },
+      () => ({ sharedSecret: secret, requireSecureAccess: true, userDir: tmpDir })
+    );
+    const adminMw = adminStack[0].handle;
+
+    let cfStatus = null;
+    adminMw(
+      {
+        method: "GET",
+        originalUrl: "/flows",
+        headers: { "cf-connecting-ip": "203.0.113.5" },
+        socket: { remoteAddress: "127.0.0.1" },
+      },
+      {
+        status(code) {
+          cfStatus = code;
+          return { json() {} };
+        },
+      },
+      () => {
+        throw new Error("should not call next for CF-proxied request without worker headers");
+      }
+    );
+    assert.equal(cfStatus, 403);
+
+    // 5. installAdminInterceptor blocks signed webhook/operator requests targeting admin routes
+    const ts = String(Date.now());
+    const webhookUser = JSON.stringify({ userId: "webhook", email: "webhook@system", role: "webhook" });
+    const pages = JSON.stringify([]);
+    const sig = crypto.createHmac("sha256", secret).update(`${ts}.${webhookUser}.${pages}`).digest("hex");
+
+    let webhookAdminStatus = null;
+    adminMw(
+      {
+        method: "GET",
+        originalUrl: "/nr-connect/status",
+        headers: {
+          "x-nr-connect-timestamp": ts,
+          "x-nr-connect-user": webhookUser,
+          "x-nr-connect-allowed-pages": pages,
+          "x-nr-connect-signature": sig,
+        },
+        socket: { remoteAddress: "127.0.0.1" },
+      },
+      {
+        status(code) {
+          webhookAdminStatus = code;
+          return { json() {} };
+        },
+      },
+      () => {
+        throw new Error("webhook role must not access /nr-connect/status");
+      }
+    );
+    assert.equal(webhookAdminStatus, 403);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
