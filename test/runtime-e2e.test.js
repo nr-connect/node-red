@@ -365,6 +365,13 @@ test("embedded Node-RED + Dashboard 2.0 E2E: active HMAC RBAC, FCM registration,
       },
     })
   );
+  const localPluginLink = path.join(tmpDir, "node_modules", "@nr-connect", "node-red");
+  fs.mkdirSync(path.dirname(localPluginLink), { recursive: true });
+  fs.symlinkSync(
+    path.resolve(__dirname, ".."),
+    localPluginLink,
+    process.platform === "win32" ? "junction" : "dir"
+  );
   const flowFilePath = path.join(tmpDir, "flows.json");
   fs.writeFileSync(flowFilePath, JSON.stringify(flows, null, 2));
 

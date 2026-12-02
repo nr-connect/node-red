@@ -1,0 +1,83 @@
+name: Release Node-RED Plugin (npm & flows.nodered.org)
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Run build and checks without staging to npm"
+        type: boolean
+        default: true
+      refresh_flow_library:
+        description: "Trigger flows.nodered.org refresh (run after approving a staged publish on npmjs.com)"
+        type: boolean
+        default: false
+
+concurrency:
+  group: release-plugin
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Upgrade npm for Trusted & Staged Publishing
+        run: npm install -g npm@latest && npm --version
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Validate package version and metadata
+        id: meta
+        run: |
+          PKG_NAME=$(node -p "require('./package.json').name")
+          PKG_VER=$(node -p "require('./package.json').version")
+          echo "name=${PKG_NAME}" >> "$GITHUB_OUTPUT"
+          echo "version=${PKG_VER}" >> "$GITHUB_OUTPUT"
+          echo "Package: ${PKG_NAME}@${PKG_VER}"
+          if [[ "${GITHUB_REF:-}" == refs/tags/v* ]]; then
+            TAG_VER="${GITHUB_REF#refs/tags/v}"
+            if [[ "$TAG_VER" != "$PKG_VER" ]]; then
+              echo "::error::Tag version ($TAG_VER) does not match package.json ($PKG_VER)"
+              exit 1
+            fi
+          fi
+
+      - name: Build Dashboard 2.0 widget bundle
+        run: npm run build:ui
+
+      - name: Run unit and runtime tests
+        run: npm test
+
+      - name: Stage publish to npm (Trusted Publishing / OIDC)
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+        run: |
+          npm stage publish --provenance --access public
+
+          {
+            echo "### Staged \`${{ steps.meta.outputs.name }}@${{ steps.meta.outputs.version }}\` on npm"
+            echo ""
+            echo "1. Approve the staged release on [npmjs.com](https://www.npmjs.com/package/${{ steps.meta.outputs.name }}) (or run \`npm stage list ${{ steps.meta.outputs.name }}\` and \`npm stage approve <stage-id>\`)."
+            echo "2. After approval goes live on npm, refresh the Node-RED Flow Library via **Actions → Release Node-RED Plugin → Run workflow** with \`dry_run: true\` and \`refresh_flow_library: true\` (or submit \`${{ steps.meta.outputs.name }}\` at https://flows.nodered.org/add/node)."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Refresh Node-RED Flow Library (flows.nodered.org)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_flow_library == true }}
+        run: |
+          curl -fsSL -X POST "https://flows.nodered.org/add/node" \
+            -H "Content-Type: application/json" \
+            -d "{\"module\":\"${{ steps.meta.outputs.name }}\"}" \
+            || echo "::warning::Flow Library refresh skipped or queued — you can also submit ${{ steps.meta.outputs.name }} manually at https://flows.nodered.org/add/node"
