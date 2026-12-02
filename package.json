@@ -9,7 +9,7 @@
     "url": "https://github.com/nr-connect/node-red.git"
   },
   "bugs": {
-    "url": "https://github.com/nr-connect/community/issues",
+    "url": "https://github.com/nr-connect/node-red/issues",
     "email": "support@nr-connect.com"
   },
   "main": "index.js",

@@ -1,0 +1,18 @@
+services:
+  nodered:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    environment:
+      # Optional: supply an nrc_... connection code for stateless/headless containers.
+      # When omitted, connect interactively via the NR Connect sidebar in Node-RED.
+      NR_CONNECT_TOKEN: ${NR_CONNECT_TOKEN:-}
+      NR_CONNECT_REQUIRE_SECURE_ACCESS: ${NR_CONNECT_REQUIRE_SECURE_ACCESS:-false}
+    ports:
+      - "127.0.0.1:1880:1880"
+    volumes:
+      - nodered_data:/data
+
+volumes:
+  nodered_data:
