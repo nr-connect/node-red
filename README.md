@@ -149,7 +149,7 @@ When **Require secure access** (`requireSecureAccess`) is enabled in NR Connect,
 
 - **Requirements:** Node.js `>=18.0.0`, outbound HTTPS (`TCP 443`) and connector egress (`UDP/TCP 7844`), NTP-synced clock (`+/- 2-minute` signature replay window), and Node-RED listening over HTTP on `127.0.0.1:1880` (default; configurable in Portal instance settings).
 - **Linux & Raspberry Pi:** Supports `x64`, `arm64`, `arm`, and `ia32`. Runs without root or `systemd`; downloads a SHA-256 verified connector binary to `<userDir>/bin/` if not pre-installed on the host.
-- **Docker:** Use `NR_CONNECT_TOKEN` for stateless containers, or mount `userDir` (`/data`) for persistent `.nr-connect.json` and connector files. Note that host requests over `-p 1880:1880` arrive via the Docker bridge IP (not `127.0.0.1`), so `requireSecureAccess` will redirect or block them unless `.nr-connect-unlock` is present.
+- **Docker:** Pull our pre-built multi-arch image (`ghcr.io/nr-connect/node-red:latest` — see the [Docker setup & auditable Dockerfile](https://github.com/nr-connect/node-red/tree/main/docker)), or mount `userDir` (`/data`) on stock `nodered/node-red` with `NR_CONNECT_TOKEN` for stateless containers. Note that host requests over `-p 1880:1880` arrive via the Docker bridge IP (not `127.0.0.1`), so `requireSecureAccess` will redirect or block them unless `.nr-connect-unlock` is present.
 - **Proxmox LXC:** Works out of the box in unprivileged LXC containers without `CAP_NET_ADMIN` or TUN/TAP devices.
 
 ---
@@ -179,4 +179,5 @@ When **Require secure access** (`requireSecureAccess`) is enabled in NR Connect,
 
 - **Diagnostics & Troubleshooting:** Visit [Diagnostics & Support](https://app.nr-connect.com/docs/get-help) or browse the [NR Connect Documentation](https://app.nr-connect.com/docs) for guides on Docker networking, Require secure access recovery, NTP clock sync, and connector updates.
 - **Diagnostics Export:** Open the **NR Connect** sidebar tab in Node-RED and click **Copy diagnostics** to copy a redacted JSON block (Node.js, Node-RED, plugin, and connector versions — zero connection codes or secrets) when filing a bug report.
-- **Email & Community:** Open the **Support & docs** link in the sidebar footer or contact [support@nr-connect.com](mailto:support@nr-connect.com).
+- **GitHub & Community:** Report bugs or request features in [GitHub Issues](https://github.com/nr-connect/node-red/issues), ask setup questions in [GitHub Discussions](https://github.com/nr-connect/node-red/discussions), or review our [Security Policy](https://github.com/nr-connect/node-red/blob/main/SECURITY.md) for private vulnerability disclosures.
+- **Email & Portal Support:** Open the **Support & docs** link in the sidebar footer or contact [support@nr-connect.com](mailto:support@nr-connect.com).
