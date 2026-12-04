@@ -1,4 +1,4 @@
-name: Release Node-RED Plugin (npm & flows.nodered.org)
+﻿name: Release Node-RED Plugin (npm & flows.nodered.org)
 
 on:
   push:
@@ -76,8 +76,39 @@ jobs:
 
       - name: Refresh Node-RED Flow Library (flows.nodered.org)
         if: ${{ github.event_name == 'workflow_dispatch' && inputs.refresh_flow_library == true }}
+        env:
+          PKG_NAME: ${{ steps.meta.outputs.name }}
         run: |
-          curl -fsSL -X POST "https://flows.nodered.org/add/node" \
-            -H "Content-Type: application/json" \
-            -d "{\"module\":\"${{ steps.meta.outputs.name }}\"}" \
-            || echo "::warning::Flow Library refresh skipped or queued — you can also submit ${{ steps.meta.outputs.name }} manually at https://flows.nodered.org/add/node"
+          COOKIE_JAR="$(mktemp)"
+          RESP_BODY="$(mktemp)"
+          trap 'rm -f "$COOKIE_JAR" "$RESP_BODY"' EXIT
+
+          HTML=$(curl -fsSL -c "$COOKIE_JAR" "https://flows.nodered.org/add/node")
+          CSRF_TOKEN=$(node -e '
+            const fs = require("fs");
+            const html = fs.readFileSync(0, "utf8");
+            const match =
+              html.match(/<input[^>]*name=["\x27]_csrf["\x27][^>]*value=["\x27]([^"\x27]+)["\x27]/i) ||
+              html.match(/<input[^>]*value=["\x27]([^"\x27]+)["\x27][^>]*name=["\x27]_csrf["\x27]/i);
+            if (match) process.stdout.write(match[1]);
+          ' <<< "$HTML")
+
+          if [ -z "$CSRF_TOKEN" ]; then
+            echo "::error::Failed to extract _csrf token from https://flows.nodered.org/add/node"
+            exit 1
+          fi
+
+          HTTP_CODE=$(curl -sS -o "$RESP_BODY" -w "%{http_code}" \
+            -b "$COOKIE_JAR" \
+            -X POST "https://flows.nodered.org/add/node" \
+            -H "Origin: https://flows.nodered.org" \
+            -H "Referer: https://flows.nodered.org/add/node" \
+            -H "X-Requested-With: XMLHttpRequest" \
+            --data-urlencode "module=${PKG_NAME}" \
+            --data-urlencode "_csrf=${CSRF_TOKEN}")
+
+          echo "Flow Library response (HTTP ${HTTP_CODE}): $(cat "$RESP_BODY")"
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 400 ]; then
+            echo "::error::Flow Library refresh failed with HTTP ${HTTP_CODE}"
+            exit 1
+          fi
