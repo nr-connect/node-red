@@ -2,14 +2,20 @@ name: Publish Docker Image
 
 on:
   schedule:
-    # Check daily at 06:00 UTC for new nodered/node-red:latest or @nr-connect/node-red releases
+    # Check daily at 06:00 UTC for new nodered/node-red:latest, @nr-connect/node-red, or cloudflared releases
     - cron: "0 6 * * *"
+  push:
+    branches:
+      - main
+    paths:
+      - "docker/**"
+      - "lib/connectorManifest.json"
   repository_dispatch:
     types: [plugin-released]
   workflow_dispatch:
     inputs:
       force:
-        description: "Rebuild even if base image and plugin versions are unchanged"
+        description: "Rebuild even if base image, plugin, and cloudflared versions are unchanged"
         type: boolean
         default: true
       node_red_version:
@@ -46,7 +52,10 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Check for upstream Node-RED or npm plugin update
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Check for upstream Node-RED, npm plugin, or cloudflared update
         id: check
         run: |
           if [ -n "${{ inputs.plugin_version }}" ]; then
@@ -62,6 +71,19 @@ jobs:
             exit 1
           fi
 
+          MANIFEST_PATH="lib/connectorManifest.json"
+          if [ ! -f "${MANIFEST_PATH}" ]; then
+            echo "::error::Missing connector manifest at ${MANIFEST_PATH}."
+            exit 1
+          fi
+
+          CLOUDFLARED_VERSION=$(jq -r '.version // empty' "${MANIFEST_PATH}")
+          if [ -z "${CLOUDFLARED_VERSION}" ]; then
+            echo "::error::Could not resolve cloudflared version from ${MANIFEST_PATH}."
+            exit 1
+          fi
+          CONNECTOR_MANIFEST_B64=$(jq -c '.' "${MANIFEST_PATH}" | base64 -w 0)
+
           UPSTREAM_DIGEST=$(docker buildx imagetools inspect "docker.io/nodered/node-red:${NODE_RED_VERSION}" --format '{{.Manifest.Digest}}')
 
           CURRENT_META=$(
@@ -69,10 +91,14 @@ jobs:
           )
           CURRENT_DIGEST=$(echo "${CURRENT_META}" | jq -r '.["linux/amd64"].config.Labels["org.opencontainers.image.base.digest"] // empty' 2>/dev/null || true)
           CURRENT_PLUGIN=$(echo "${CURRENT_META}" | jq -r '.["linux/amd64"].config.Labels["org.opencontainers.image.version"] // empty' 2>/dev/null || true)
+          CURRENT_CLOUDFLARED=$(echo "${CURRENT_META}" | jq -r '.["linux/amd64"].config.Labels["io.nr-connect.cloudflared.version"] // empty' 2>/dev/null || true)
 
           echo "plugin_version=${PLUGIN_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "cloudflared_version=${CLOUDFLARED_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "connector_manifest_b64=${CONNECTOR_MANIFEST_B64}" >> "$GITHUB_OUTPUT"
           echo "upstream_digest=${UPSTREAM_DIGEST}" >> "$GITHUB_OUTPUT"
           echo "Resolved @nr-connect/node-red version: ${PLUGIN_VERSION} (published: ${CURRENT_PLUGIN:-<none>})"
+          echo "Resolved cloudflared version: ${CLOUDFLARED_VERSION} (published: ${CURRENT_CLOUDFLARED:-<none>})"
           echo "Upstream nodered/node-red:${NODE_RED_VERSION} digest: ${UPSTREAM_DIGEST}"
           echo "Published image base digest: ${CURRENT_DIGEST:-<none>}"
 
@@ -82,25 +108,22 @@ jobs:
           fi
           echo "tags=${TAGS}" >> "$GITHUB_OUTPUT"
 
+          HAS_CHANGE="false"
+          if [ "${UPSTREAM_DIGEST}" != "${CURRENT_DIGEST}" ] || [ "${PLUGIN_VERSION}" != "${CURRENT_PLUGIN}" ] || [ "${CLOUDFLARED_VERSION}" != "${CURRENT_CLOUDFLARED}" ]; then
+            HAS_CHANGE="true"
+          fi
+
           SHOULD_BUILD="false"
-          if [ "${{ github.event_name }}" != "schedule" ]; then
-            if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force }}" != "true" ]; then
-              if [ "${UPSTREAM_DIGEST}" != "${CURRENT_DIGEST}" ] || [ "${PLUGIN_VERSION}" != "${CURRENT_PLUGIN}" ]; then
-                SHOULD_BUILD="true"
-              fi
-            else
-              SHOULD_BUILD="true"
-            fi
-          elif [ "${UPSTREAM_DIGEST}" != "${CURRENT_DIGEST}" ] || [ "${PLUGIN_VERSION}" != "${CURRENT_PLUGIN}" ]; then
+          if [ "${{ github.event_name }}" = "schedule" ]; then
+            SHOULD_BUILD="${HAS_CHANGE}"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force }}" != "true" ]; then
+            SHOULD_BUILD="${HAS_CHANGE}"
+          else
             SHOULD_BUILD="true"
           fi
 
           echo "should_build=${SHOULD_BUILD}" >> "$GITHUB_OUTPUT"
           echo "Should build: ${SHOULD_BUILD}"
-
-      - name: Checkout repository
-        if: steps.check.outputs.should_build == 'true'
-        uses: actions/checkout@v4
 
       - name: Set up QEMU
         if: steps.check.outputs.should_build == 'true'
@@ -124,10 +147,12 @@ jobs:
           build-args: |
             NODE_RED_VERSION=${{ env.NODE_RED_VERSION }}
             PLUGIN_VERSION=${{ steps.check.outputs.plugin_version }}
+            CONNECTOR_MANIFEST_B64=${{ steps.check.outputs.connector_manifest_b64 }}
           tags: ${{ steps.check.outputs.tags }}
           labels: |
             org.opencontainers.image.source=https://github.com/nr-connect/node-red
             org.opencontainers.image.version=${{ steps.check.outputs.plugin_version }}
+            io.nr-connect.cloudflared.version=${{ steps.check.outputs.cloudflared_version }}
             org.opencontainers.image.base.name=docker.io/nodered/node-red:${{ env.NODE_RED_VERSION }}
             org.opencontainers.image.base.digest=${{ steps.check.outputs.upstream_digest }}
 
