@@ -1,4 +1,4 @@
-name: Publish Docker Image
+﻿name: Publish Docker Image
 
 on:
   schedule:
@@ -124,6 +124,59 @@ jobs:
 
           echo "should_build=${SHOULD_BUILD}" >> "$GITHUB_OUTPUT"
           echo "Should build: ${SHOULD_BUILD}"
+
+      - name: Refresh Node-RED Flow Library if behind npm
+        continue-on-error: true
+        env:
+          PKG_NAME: "@nr-connect/node-red"
+          PLUGIN_VERSION: ${{ steps.check.outputs.plugin_version }}
+        run: |
+          FLOW_VERSION=$(
+            curl -fsSL "https://flows.nodered.org/api/v1/search?term=%40nr-connect%2Fnode-red" \
+              | jq -r --arg pkg "$PKG_NAME" '(.things // [])[] | select(._id == $pkg) | .["dist-tags"].latest // empty' \
+              | head -n1
+          )
+          echo "Flow Library version: ${FLOW_VERSION:-<none>} (npm: ${PLUGIN_VERSION})"
+          if [ "${FLOW_VERSION}" = "${PLUGIN_VERSION}" ]; then
+            echo "Flow Library is already in sync."
+            exit 0
+          fi
+
+          COOKIE_JAR="$(mktemp)"
+          RESP_BODY="$(mktemp)"
+          trap 'rm -f "$COOKIE_JAR" "$RESP_BODY"' EXIT
+
+          HTML=$(curl -fsSL -c "$COOKIE_JAR" "https://flows.nodered.org/add/node")
+          CSRF_TOKEN=$(python3 -c '
+          import re, sys
+          html = sys.stdin.read()
+          m = (
+              re.search(r"<input[^>]*name=[\"\x27]_csrf[\"\x27][^>]*value=[\"\x27]([^\"\x27]+)[\"\x27]", html, re.I)
+              or re.search(r"<input[^>]*value=[\"\x27]([^\"\x27]+)[\"\x27][^>]*name=[\"\x27]_csrf[\"\x27]", html, re.I)
+          )
+          if m:
+              sys.stdout.write(m.group(1))
+          ' <<< "$HTML")
+
+          if [ -z "$CSRF_TOKEN" ]; then
+            echo "::error::Failed to extract _csrf token from https://flows.nodered.org/add/node"
+            exit 1
+          fi
+
+          HTTP_CODE=$(curl -sS -o "$RESP_BODY" -w "%{http_code}" \
+            -b "$COOKIE_JAR" \
+            -X POST "https://flows.nodered.org/add/node" \
+            -H "Origin: https://flows.nodered.org" \
+            -H "Referer: https://flows.nodered.org/add/node" \
+            -H "X-Requested-With: XMLHttpRequest" \
+            --data-urlencode "module=${PKG_NAME}" \
+            --data-urlencode "_csrf=${CSRF_TOKEN}")
+
+          echo "Flow Library response (HTTP ${HTTP_CODE}): $(cat "$RESP_BODY")"
+          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 400 ]; then
+            echo "::error::Flow Library refresh failed with HTTP ${HTTP_CODE}"
+            exit 1
+          fi
 
       - name: Set up QEMU
         if: steps.check.outputs.should_build == 'true'
