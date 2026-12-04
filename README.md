@@ -163,6 +163,14 @@ When **Require secure access** (`requireSecureAccess`) is enabled in NR Connect,
 
 ---
 
+## Security & Build Provenance
+
+- **npm Package (`@nr-connect/node-red`):** MIT-licensed and published as plain, unminified JavaScript via GitHub Actions Trusted Publishing (OIDC) with Sigstore/npm provenance. Inspect the [npm provenance ledger](https://www.npmjs.com/package/@nr-connect/node-red#provenance) or verify locally with `npm audit signatures`.
+- **Docker Image (`ghcr.io/nr-connect/node-red`):** Published with SLSA build provenance, an attached SBOM, and Trivy vulnerability scanning. Inspect [GitHub build attestations](https://github.com/nr-connect/node-red/attestations) or verify with `gh attestation verify oci://ghcr.io/nr-connect/node-red:latest -o nr-connect`.
+- **Full Security Architecture:** Review trust boundaries, request signing, Dashboard 2.0 server-side filtering, and supply-chain verification in [Security architecture and transparency](https://app.nr-connect.com/docs/security-architecture#supply-chain-provenance).
+
+---
+
 ## Documentation & Guides
 
 - **Homepage & Plans:** [NR Connect for Node-RED](https://app.nr-connect.com) (Free `$0`, Pro `$9/mo`, Business `$29/mo`)
