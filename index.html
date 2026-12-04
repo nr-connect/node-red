@@ -847,6 +847,7 @@
           connecting: false,
           checkingIn: false,
           updatingConnector: false,
+          connectorUpdateRecovery: null,
           disconnecting: false,
           copyResetTimer: null,
           copyRepeatFlip: false,
@@ -874,12 +875,61 @@
           $target.text(formatRelativeCheckIn(at));
         }
 
+        function clearConnectorUpdateRecovery() {
+          if (state.connectorUpdateRecovery && state.connectorUpdateRecovery.timer) {
+            clearTimeout(state.connectorUpdateRecovery.timer);
+          }
+          state.connectorUpdateRecovery = null;
+        }
+
+        function reconcileConnectorUpdateRecovery(nextStatus) {
+          const recovery = state.connectorUpdateRecovery;
+          if (!recovery) return;
+          if (!nextStatus.connected) {
+            clearConnectorUpdateRecovery();
+            state.updatingConnector = false;
+            return;
+          }
+
+          const updates = nextStatus.updates && typeof nextStatus.updates === "object" ? nextStatus.updates : {};
+          const connectorInfo = updates.connector && typeof updates.connector === "object" ? updates.connector : {};
+          const nextVersion =
+            nextStatus.versions && typeof nextStatus.versions.connector === "string"
+              ? nextStatus.versions.connector
+              : null;
+
+          if (connectorInfo.updating) {
+            return;
+          }
+
+          if (typeof connectorInfo.error === "string" && connectorInfo.error) {
+            clearConnectorUpdateRecovery();
+            state.updatingConnector = false;
+            RED.notify(connectorInfo.error, "error");
+            return;
+          }
+
+          const versionUpdated =
+            (recovery.targetVersion && nextVersion === recovery.targetVersion) ||
+            (recovery.previousVersion && nextVersion && nextVersion !== recovery.previousVersion) ||
+            (!connectorInfo.available && !connectorInfo.required);
+
+          clearConnectorUpdateRecovery();
+          state.updatingConnector = false;
+          if (versionUpdated) {
+            RED.notify(STRINGS.connectorUpdatedToast, "success");
+          } else {
+            RED.notify(STRINGS.connectorUpdateFailedToast, "error");
+          }
+        }
+
         function applyStatus(nextStatus) {
           if (!nextStatus || typeof nextStatus !== "object") return;
           const prevUrl = safeHttpUrl(state.status && state.status.url);
           const nextUrl = safeHttpUrl(nextStatus.url);
           state.loaded = true;
           state.status = nextStatus;
+          reconcileConnectorUpdateRecovery(nextStatus);
           if (!nextStatus.connected) {
             if (state.mode === "replace") {
               state.mode = "auto";
@@ -1279,11 +1329,67 @@
             });
         }
 
+        function startConnectorUpdateRecovery(previousVersion, targetVersion) {
+          clearConnectorUpdateRecovery();
+          state.connectorUpdateRecovery = {
+            previousVersion: previousVersion || null,
+            targetVersion: targetVersion || null,
+            attempts: 0,
+            timer: null,
+          };
+
+          function scheduleNextPoll() {
+            const recovery = state.connectorUpdateRecovery;
+            if (!recovery) return;
+            if (recovery.attempts >= 20) {
+              clearConnectorUpdateRecovery();
+              state.updatingConnector = false;
+              RED.notify(STRINGS.connectorUpdateFailedToast, "error");
+              render();
+              return;
+            }
+            recovery.timer = setTimeout(function () {
+              const active = state.connectorUpdateRecovery;
+              if (!active) return;
+              active.timer = null;
+              active.attempts += 1;
+              $.ajax({
+                url: "nr-connect/status",
+                method: "GET",
+                dataType: "json",
+              })
+                .done(function (data) {
+                  if (!state.connectorUpdateRecovery) return;
+                  applyStatus(data);
+                  if (state.connectorUpdateRecovery) {
+                    scheduleNextPoll();
+                  }
+                })
+                .fail(function () {
+                  if (!state.connectorUpdateRecovery) return;
+                  scheduleNextPoll();
+                });
+            }, 1500);
+          }
+
+          scheduleNextPoll();
+        }
+
         function handleUpdateConnectorClick() {
           const updates = state.status && state.status.updates ? state.status.updates : null;
           const isUpdating = state.updatingConnector || Boolean(updates && updates.connector && updates.connector.updating);
           if (isUpdating || !state.status.connected) return;
 
+          const previousVersion =
+            state.status && state.status.versions && typeof state.status.versions.connector === "string"
+              ? state.status.versions.connector
+              : null;
+          const targetVersion =
+            updates && updates.connector && typeof updates.connector.latest === "string"
+              ? updates.connector.latest
+              : null;
+
+          clearConnectorUpdateRecovery();
           state.updatingConnector = true;
           render();
 
@@ -1293,17 +1399,34 @@
             dataType: "json",
           })
             .done(function (data) {
+              clearConnectorUpdateRecovery();
               state.updatingConnector = false;
               RED.notify(STRINGS.connectorUpdatedToast, "success");
               applyStatus(data);
             })
             .fail(function (xhr) {
-              state.updatingConnector = false;
-              const msg =
+              const serverError =
                 xhr && xhr.responseJSON && typeof xhr.responseJSON.error === "string"
                   ? xhr.responseJSON.error
-                  : STRINGS.connectorUpdateFailedToast;
-              RED.notify(msg, "error");
+                  : null;
+              const httpStatus = xhr && typeof xhr.status === "number" ? xhr.status : 0;
+              const isTransportDrop =
+                !serverError &&
+                (httpStatus === 0 ||
+                  httpStatus === 502 ||
+                  httpStatus === 503 ||
+                  httpStatus === 504 ||
+                  (httpStatus >= 520 && httpStatus <= 530));
+
+              if (isTransportDrop) {
+                startConnectorUpdateRecovery(previousVersion, targetVersion);
+                render();
+                return;
+              }
+
+              clearConnectorUpdateRecovery();
+              state.updatingConnector = false;
+              RED.notify(serverError || STRINGS.connectorUpdateFailedToast, "error");
               render();
             });
         }
@@ -1932,6 +2055,7 @@
 
         cleanupPlugin = function () {
           clearInterval(relativeTicker);
+          clearConnectorUpdateRecovery();
           if (state.copyResetTimer) clearTimeout(state.copyResetTimer);
           if (RED.comms && typeof RED.comms.unsubscribe === "function") {
             RED.comms.unsubscribe(STATUS_TOPIC, commsHandler);

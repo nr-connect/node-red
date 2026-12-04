@@ -592,6 +592,190 @@ describe("Node-RED editor HTML definitions and sidebar plugin", () => {
     expect(subscriptions.has("nr-connect/status")).toBe(false);
   });
 
+  it("index.html recovers from tunnel drop during connector update and reports actual outcome", async () => {
+    const { scripts } = loadHtmlScripts("index.html");
+    const codeScript = scripts.find((s) => s.attrs.includes('type="text/javascript"'));
+    expect(codeScript).toBeTruthy();
+
+    let statusPayload = {
+      connected: true,
+      managedByEnv: false,
+      instanceId: "inst_ui2",
+      portalUrl: "https://app.nr-connect.com",
+      name: "Plant Pi",
+      url: "https://plant.nr-connect.com",
+      requireSecureAccess: true,
+      connector: "connected",
+      checkIn: { state: "ok", at: new Date().toISOString() },
+      pages: [{ id: "p1", name: "Overview", path: "/overview" }],
+      versions: { plugin: "0.1.0", connector: "2026.10.0", connectorSource: "managed" },
+      updates: {
+        plugin: { latest: "0.1.0", minimum: "0.1.0", available: false, required: false },
+        connector: {
+          latest: "2026.11.0",
+          minimum: "2026.10.0",
+          available: true,
+          required: false,
+          canSelfUpdate: true,
+          updating: false,
+          error: null,
+        },
+      },
+    };
+
+    let updateOutcome = { status: 502 };
+    const { $ } = createMiniJQuery({
+      onAjax: async (opts) => {
+        if (opts.url === "nr-connect/status") {
+          return statusPayload;
+        }
+        if (opts.url === "nr-connect/update-connector") {
+          throw updateOutcome;
+        }
+        throw new Error(`Unexpected ajax call: ${opts.url}`);
+      },
+    });
+
+    const notifications = [];
+    const subscriptions = new Map();
+    const plugins = new Map();
+
+    const RED = {
+      plugins: {
+        registerPlugin(id, def) {
+          plugins.set(id, def);
+        },
+      },
+      sidebar: {
+        addTab(tab) {
+          document.body.appendChild(tab.content[0]);
+        },
+        removeTab() {},
+      },
+      comms: {
+        subscribe(topic, fn) {
+          subscriptions.set(topic, fn);
+        },
+        unsubscribe(topic) {
+          subscriptions.delete(topic);
+        },
+        on() {},
+        off() {},
+      },
+      popover: {
+        tooltip() {},
+      },
+      notify(msg, opts) {
+        const entry = { msg, opts };
+        notifications.push(entry);
+        return { close() {} };
+      },
+    };
+
+    vm.runInNewContext(codeScript.body, {
+      RED,
+      $,
+      window,
+      document,
+      navigator,
+      Intl,
+      URL,
+      setInterval,
+      clearInterval,
+      setTimeout,
+      clearTimeout,
+    });
+
+    const plugin = plugins.get("nr-connect");
+    plugin.onadd();
+    await flushMicrotasks();
+
+    // 1. Tunnel drop (502 with no JSON error) keeps button in Updating state with no error toast
+    document.getElementById("nrc-update-connector-btn").click();
+    await flushMicrotasks();
+
+    expect(notifications).toHaveLength(0);
+    const updatingBtn = document.getElementById("nrc-update-connector-btn");
+    expect(updatingBtn).toBeTruthy();
+    expect(updatingBtn.disabled).toBe(true);
+    expect(updatingBtn.textContent).toContain("Updating...");
+
+    // Still updating over comms keeps waiting without notifying failure
+    subscriptions.get("nr-connect/status")("nr-connect/status", {
+      ...statusPayload,
+      updates: {
+        ...statusPayload.updates,
+        connector: { ...statusPayload.updates.connector, updating: true },
+      },
+    });
+    expect(notifications).toHaveLength(0);
+
+    // Reconnect push with new version reports success and hides update button
+    statusPayload = {
+      ...statusPayload,
+      versions: { ...statusPayload.versions, connector: "2026.11.0" },
+      updates: {
+        ...statusPayload.updates,
+        connector: { ...statusPayload.updates.connector, available: false, updating: false, error: null },
+      },
+    };
+    subscriptions.get("nr-connect/status")("nr-connect/status", statusPayload);
+    expect(notifications.at(-1)).toEqual({ msg: "Connector updated.", opts: "success" });
+    expect(document.getElementById("nrc-update-connector-btn")).toBeNull();
+
+    // 2. Tunnel drop followed by server error status reports that error
+    statusPayload = {
+      ...statusPayload,
+      versions: { ...statusPayload.versions, connector: "2026.10.0" },
+      updates: {
+        ...statusPayload.updates,
+        connector: {
+          ...statusPayload.updates.connector,
+          available: true,
+          updating: false,
+          error: null,
+        },
+      },
+    };
+    subscriptions.get("nr-connect/status")("nr-connect/status", statusPayload);
+
+    document.getElementById("nrc-update-connector-btn").click();
+    await flushMicrotasks();
+    expect(notifications).toHaveLength(1);
+
+    subscriptions.get("nr-connect/status")("nr-connect/status", {
+      ...statusPayload,
+      updates: {
+        ...statusPayload.updates,
+        connector: {
+          ...statusPayload.updates.connector,
+          available: true,
+          updating: false,
+          error: "Connector binary verification failed.",
+        },
+      },
+    });
+    expect(notifications.at(-1)).toEqual({
+      msg: "Connector binary verification failed.",
+      opts: "error",
+    });
+    expect(document.getElementById("nrc-update-connector-btn").disabled).toBe(false);
+
+    // 3. Explicit JSON error (e.g. 409) notifies immediately without waiting
+    updateOutcome = {
+      status: 409,
+      responseJSON: { error: "Connector is host-managed and cannot be updated from here." },
+    };
+    document.getElementById("nrc-update-connector-btn").click();
+    await flushMicrotasks();
+    expect(notifications.at(-1)).toEqual({
+      msg: "Connector is host-managed and cannot be updated from here.",
+      opts: "error",
+    });
+
+    plugin.onremove();
+  });
+
   it("ui-nr-connect-profile.html registers widget editor, validates placement/group/ui, and clears inactive target on save", () => {
     const { scripts } = loadHtmlScripts("nodes/ui-nr-connect-profile.html");
     const templateScript = scripts.find((s) => s.attrs.includes('data-template-name="ui-nr-connect-profile"'));
