@@ -155,6 +155,14 @@ jobs:
             io.nr-connect.cloudflared.version=${{ steps.check.outputs.cloudflared_version }}
             org.opencontainers.image.base.name=docker.io/nodered/node-red:${{ env.NODE_RED_VERSION }}
             org.opencontainers.image.base.digest=${{ steps.check.outputs.upstream_digest }}
+          annotations: |
+            index,manifest:org.opencontainers.image.title=NR Connect Node-RED
+            index,manifest:org.opencontainers.image.description=Official Node-RED image with @nr-connect/node-red pre-installed for zero-config remote access, Dashboard 2.0 RBAC, webhooks, and push notifications.
+            index,manifest:org.opencontainers.image.source=https://github.com/nr-connect/node-red
+            index,manifest:org.opencontainers.image.url=https://nr-connect.com
+            index,manifest:org.opencontainers.image.documentation=https://nr-connect.com/docs/docker-headless
+            index,manifest:org.opencontainers.image.licenses=MIT
+            index,manifest:org.opencontainers.image.version=${{ steps.check.outputs.plugin_version }}
 
       - name: Attest build provenance
         if: steps.check.outputs.should_build == 'true'
