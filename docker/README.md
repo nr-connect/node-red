@@ -8,7 +8,7 @@ This directory contains the exact, auditable `Dockerfile` and wrapper `entrypoin
 - **Non-root user:** Runs as the default non-root `USER node-red` and never modifies Node-RED's `settings.js` or core runtime.
 - **Installed additions (only 3 items):**
   1. `@nr-connect/node-red` installed directly from **public npm** into `/usr/src/node-red` (0 runtime dependencies, keeps `/data` cleanly mountable).
-  2. The SHA-256-verified `cloudflared` connector binary pre-installed in `/usr/local/bin/` for the target architecture.
+  2. The SHA-256-verified `cloudflared` connector binary pre-installed in `/usr/local/bin/` for the target architecture (version stamped in the `io.nr-connect.cloudflared.version` OCI label).
   3. A 36-line wrapper [`entrypoint.sh`](./entrypoint.sh) that optionally installs `@flowfuse/node-red-dashboard` (`NR_CONNECT_INSTALL_DASHBOARD=true`) or seeds the starter demo (`NR_CONNECT_STARTER_FLOW=true`), then `exec`s the official `/usr/src/node-red/entrypoint.sh "$@"`.
 
 ## Verify build provenance
@@ -24,7 +24,7 @@ gh attestation verify oci://ghcr.io/nr-connect/node-red:latest -o nr-connect
 - `:latest` — latest `@nr-connect/node-red` on the latest `nodered/node-red`
 - `:X.Y` — tracks patch updates within a minor release
 - `:X.Y.Z` — pinned plugin semver tag (also pin by `@sha256:...` digest for strict immutability)
-- Rebuilt automatically every day whenever `nodered/node-red:latest` or `@nr-connect/node-red` updates.
+- Rebuilt automatically every day whenever `nodered/node-red:latest`, `@nr-connect/node-red`, or the pinned `cloudflared` release updates, and immediately on pushes to `docker/` or `lib/connectorManifest.json`.
 
 ## Build it yourself (or use stock `nodered/node-red`)
 
