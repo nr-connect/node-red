@@ -51,9 +51,6 @@ That's it! The plugin automatically downloads and supervises the outbound connec
 
 *Install, connect, and access your dashboard anywhere — click the animation to watch the HD demo.*
 
-### NR Connect Portal — Instances Overview
-![NR Connect Portal showing connected Node-RED instances, online status, and discovered Dashboard 2.0 pages](https://app.nr-connect.com/screenshots/portal-instances.png)
-
 ### Node-RED Editor Sidebar & Dashboard 2.0 Profile Widget
 
 | Node-RED Editor Sidebar | Dashboard 2.0 `nrc profile` App-Bar Menu |
