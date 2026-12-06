@@ -1,8 +1,7 @@
 # Publishable Node-RED image with @nr-connect/node-red (from public npm) and
 # the SHA-256 verified cloudflared connector pre-installed.
 #
-# Build locally:   npm run docker:build
-# Multi-arch push: npm run docker:publish
+# Build locally: docker build -t nr-connect-nodered .
 
 ARG NODE_RED_VERSION=latest
 FROM docker.io/nodered/node-red:${NODE_RED_VERSION}

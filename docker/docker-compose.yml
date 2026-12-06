@@ -9,6 +9,10 @@ services:
       # When omitted, connect interactively via the NR Connect sidebar in Node-RED.
       NR_CONNECT_TOKEN: ${NR_CONNECT_TOKEN:-}
       NR_CONNECT_REQUIRE_SECURE_ACCESS: ${NR_CONNECT_REQUIRE_SECURE_ACCESS:-false}
+      # Optional: install FlowFuse Dashboard 2.0 on first boot if not already present.
+      # NR_CONNECT_INSTALL_DASHBOARD: "true"
+      # Optional: install Dashboard 2.0 and seed the starter demo flow if flows are empty.
+      # NR_CONNECT_STARTER_FLOW: "true"
     ports:
       - "127.0.0.1:1880:1880"
     volumes:

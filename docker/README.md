@@ -1,6 +1,6 @@
 # Official NR Connect Node-RED Docker Image (`ghcr.io/nr-connect/node-red`)
 
-This directory contains the exact, auditable `Dockerfile` and wrapper `entrypoint.sh` used by our public GitHub Actions workflow to build and publish `ghcr.io/nr-connect/node-red` (`linux/amd64` and `linux/arm64`).
+This directory contains the exact, auditable `Dockerfile`, wrapper `entrypoint.sh`, and reference `docker-compose.yml` used by our public GitHub Actions workflow to build and publish `ghcr.io/nr-connect/node-red` (`linux/amd64` and `linux/arm64`).
 
 ## Exact diff from `nodered/node-red:latest`
 
@@ -9,7 +9,7 @@ This directory contains the exact, auditable `Dockerfile` and wrapper `entrypoin
 - **Installed additions (only 3 items):**
   1. `@nr-connect/node-red` installed directly from **public npm** into `/usr/src/node-red` (0 runtime dependencies, keeps `/data` cleanly mountable).
   2. The SHA-256-verified `cloudflared` connector binary pre-installed in `/usr/local/bin/` for the target architecture (version stamped in the `io.nr-connect.cloudflared.version` OCI label).
-  3. A 36-line wrapper [`entrypoint.sh`](./entrypoint.sh) that optionally installs `@flowfuse/node-red-dashboard` (`NR_CONNECT_INSTALL_DASHBOARD=true`) or seeds the starter demo (`NR_CONNECT_STARTER_FLOW=true`), then `exec`s the official `/usr/src/node-red/entrypoint.sh "$@"`.
+  3. A lightweight wrapper [`entrypoint.sh`](./entrypoint.sh) that optionally installs `@flowfuse/node-red-dashboard` (`NR_CONNECT_INSTALL_DASHBOARD=true`) or seeds the starter demo (`NR_CONNECT_STARTER_FLOW=true`), then `exec`s the official `/usr/src/node-red/entrypoint.sh "$@"`.
 
 ## Verify build provenance
 
