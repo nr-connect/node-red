@@ -8,7 +8,12 @@ const http = require("node:http");
 const os = require("node:os");
 const path = require("node:path");
 
-const { installStatusEndpoint } = require("../lib/statusEndpoint");
+const {
+  installStatusEndpoint,
+  normalizeHealthPath,
+  createStatusRequestHandler,
+} = require("../lib/statusEndpoint");
+const { detectRenderWakeUrl, syncWithPortal } = require("../lib/pageSyncAgent");
 const {
   DEFAULT_SYNC_INTERVAL_MS,
   MIN_SYNC_INTERVAL_MS,
@@ -566,5 +571,98 @@ test("encodeByteModeLevelH produces ISO/IEC 18004 compliant format bits and deco
       decodedBytes[i] = readBits(4 + countBits + i * 8, 8);
     }
     assert.equal(decodedBytes.toString("utf8"), payload);
+  }
+});
+
+test("statusEndpoint: opt-in NR_CONNECT_HEALTH_PATH serves unauthenticated 200 GET/HEAD without exposing secrets", async () => {
+  assert.equal(normalizeHealthPath(undefined), null);
+  assert.equal(normalizeHealthPath(""), null);
+  assert.equal(normalizeHealthPath("/"), null);
+  assert.equal(normalizeHealthPath("/_nrc/status"), null);
+  assert.equal(normalizeHealthPath("healthz"), null);
+  assert.equal(normalizeHealthPath("/healthz?foo=1"), null);
+  assert.equal(normalizeHealthPath("/../healthz"), null);
+  assert.equal(normalizeHealthPath(" /healthz/ "), "/healthz");
+
+  // Disabled when NR_CONNECT_HEALTH_PATH is unset
+  const fallbackHits = [];
+  const disabledHandler = createStatusRequestHandler({
+    getPluginConfig: () => null,
+    env: {},
+  });
+  assert.equal(
+    disabledHandler({ method: "GET", url: "/healthz" }, { writeHead() {}, end() {} }),
+    false
+  );
+
+  const server = http.createServer((req, res) => {
+    fallbackHits.push(req.url);
+    res.writeHead(404, { "Content-Type": "text/plain" });
+    res.end("not found");
+  });
+
+  const uninstall = installStatusEndpoint(
+    { server },
+    {
+      getPluginConfig: () => null,
+      env: { NR_CONNECT_HEALTH_PATH: "/healthz" },
+    }
+  );
+
+  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const { port } = server.address();
+
+  try {
+    const getRes = await httpRequest(port, "/healthz?probe=render");
+    assert.equal(getRes.status, 200);
+    assert.equal(getRes.headers["cache-control"], "no-store");
+    assert.deepEqual(getRes.json, { ok: true });
+    assert.equal(fallbackHits.length, 0);
+
+    const headRes = await httpRequest(port, "/healthz", { method: "HEAD" });
+    assert.equal(headRes.status, 200);
+    assert.equal(headRes.text, "");
+
+    const postRes = await httpRequest(port, "/healthz", { method: "POST" });
+    assert.equal(postRes.status, 405);
+  } finally {
+    uninstall();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test("pageSyncAgent: detectRenderWakeUrl validates Render external URLs and syncWithPortal forwards valid ones", async () => {
+  assert.equal(
+    detectRenderWakeUrl({ RENDER_EXTERNAL_URL: "https://nr-connect-test-123.onrender.com/some/path" }),
+    "https://nr-connect-test-123.onrender.com"
+  );
+  assert.equal(detectRenderWakeUrl({ RENDER_EXTERNAL_URL: "http://nr-connect-test.onrender.com" }), null);
+  assert.equal(detectRenderWakeUrl({ RENDER_EXTERNAL_URL: "https://onrender.com" }), null);
+  assert.equal(detectRenderWakeUrl({ RENDER_EXTERNAL_URL: "https://evil.example.com" }), null);
+  assert.equal(detectRenderWakeUrl({ RENDER_EXTERNAL_URL: "https://user:pass@foo.onrender.com" }), null);
+  assert.equal(detectRenderWakeUrl({ RENDER_EXTERNAL_URL: "https://foo.onrender.com:8443" }), null);
+  assert.equal(detectRenderWakeUrl({}), null);
+
+  let postedBody = null;
+  const origRenderUrl = process.env.RENDER_EXTERNAL_URL;
+  process.env.RENDER_EXTERNAL_URL = "https://nr-connect-demo.onrender.com";
+  try {
+    const res = await syncWithPortal(
+      { version: () => "4.0.9", nodes: { eachNode() {} } },
+      { tunnelId: "inst_demo", apiUrl: "https://app.nr-connect.com", rawToken: "nrc_tok" },
+      { reason: "connect" },
+      async (_url, init) => {
+        postedBody = JSON.parse(init.body);
+        return { ok: true, json: async () => ({ ok: true }) };
+      }
+    );
+    assert.equal(res.ok, true);
+    assert.equal(postedBody.renderWakeUrl, "https://nr-connect-demo.onrender.com");
+  } finally {
+    if (origRenderUrl === undefined) {
+      delete process.env.RENDER_EXTERNAL_URL;
+    } else {
+      process.env.RENDER_EXTERNAL_URL = origRenderUrl;
+    }
   }
 });
