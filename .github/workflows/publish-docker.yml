@@ -1,4 +1,4 @@
-﻿name: Publish Docker Image
+name: Publish Docker Image
 
 on:
   schedule:
@@ -57,11 +57,16 @@ jobs:
 
       - name: Check for upstream Node-RED, npm plugin, or cloudflared update
         id: check
+        env:
+          INPUT_PLUGIN_VERSION: ${{ inputs.plugin_version }}
+          PAYLOAD_PLUGIN_VERSION: ${{ github.event.client_payload.plugin_version }}
+          EVENT_NAME: ${{ github.event_name }}
+          INPUT_FORCE: ${{ inputs.force }}
         run: |
-          if [ -n "${{ inputs.plugin_version }}" ]; then
-            PLUGIN_VERSION="${{ inputs.plugin_version }}"
-          elif [ -n "${{ github.event.client_payload.plugin_version }}" ]; then
-            PLUGIN_VERSION="${{ github.event.client_payload.plugin_version }}"
+          if [ -n "${INPUT_PLUGIN_VERSION}" ]; then
+            PLUGIN_VERSION="${INPUT_PLUGIN_VERSION}"
+          elif [ -n "${PAYLOAD_PLUGIN_VERSION}" ]; then
+            PLUGIN_VERSION="${PAYLOAD_PLUGIN_VERSION}"
           else
             PLUGIN_VERSION=$(npm view @nr-connect/node-red version)
           fi
@@ -114,9 +119,9 @@ jobs:
           fi
 
           SHOULD_BUILD="false"
-          if [ "${{ github.event_name }}" = "schedule" ]; then
+          if [ "${EVENT_NAME}" = "schedule" ]; then
             SHOULD_BUILD="${HAS_CHANGE}"
-          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.force }}" != "true" ]; then
+          elif [ "${EVENT_NAME}" = "workflow_dispatch" ] && [ "${INPUT_FORCE}" != "true" ]; then
             SHOULD_BUILD="${HAS_CHANGE}"
           else
             SHOULD_BUILD="true"
