@@ -99,6 +99,8 @@ if (msg._client?.user?.role !== "admin") {
 return msg;
 ```
 
+NR Connect registers as a FlowFuse Dashboard 2.0 Client Data authentication provider (`nr-connect-d2-auth`), appearing under **Dashboard 2.0 -> Client Data**. For widgets with **Accept Client Data** enabled (such as `ui-notification` or `ui-control`), flows can target a specific user or role across their active sessions by setting `msg._client = { user: { email: "operator@example.com" } }` (or `userId` / `role`), and user-targeted messages are automatically excluded from Dashboard 2.0's shared global widget cache.
+
 ### 3. Dashboard 2.0 Profile & Push Widget (`ui-nr-connect-profile`)
 Found in the **`dashboard 2`** palette category as **`nrc profile`**, this widget displays the signed-in NR Connect user (name, email, role badge, and profile photo with initials fallback), an integrated **Push Notifications** toggle, and a **Sign out** button:
 

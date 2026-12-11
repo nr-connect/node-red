@@ -39,7 +39,7 @@ body:
       description: In Node-RED, open the **NR Connect** sidebar and click **Copy diagnostics**, then paste the JSON block here.
       placeholder: |
         {
-          "pluginVersion": "1.1.1",
+          "pluginVersion": "1.2.0",
           "nodeVersion": "v22.x",
           "platform": "linux"
         }

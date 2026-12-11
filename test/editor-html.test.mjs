@@ -510,6 +510,13 @@ describe("Node-RED editor HTML definitions and sidebar plugin", () => {
     const plugin = plugins.get("nr-connect");
     expect(plugin).toBeTruthy();
 
+    const d2AuthPlugin = plugins.get("nr-connect-d2-auth");
+    expect(d2AuthPlugin).toEqual({
+      type: "node-red-dashboard-2",
+      auth: true,
+      description: "NR Connect User (msg._client.user)",
+    });
+
     plugin.onadd();
     await flushMicrotasks();
 

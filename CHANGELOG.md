@@ -5,6 +5,13 @@ All notable changes to `@nr-connect/node-red` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-10
+
+### Added
+- Registered `@nr-connect/node-red` as a FlowFuse Dashboard 2.0 Client Data authentication provider (`nr-connect-d2-auth` with `auth: true`) so it appears under **Dashboard 2.0 -> Client Data**.
+- Added Dashboard 2.0 `onIsValidConnection` hook support for targeting outbound messages by `msg._client.user` (`email`, `userId`, `role`, `name`, string shorthand, and arrays) on widgets with **Accept Client Data** enabled.
+- Added Dashboard 2.0 `onCanSaveInStore` hook to prevent user-targeted `msg._client.user` messages from being cached in shared global widget stores.
+
 ## [1.1.1] - 2026-12-10
 
 ### Fixed

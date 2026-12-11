@@ -358,6 +358,24 @@ test("embedded Node-RED + Dashboard 2.0 E2E: active HMAC RBAC, FCM registration,
       outputs: 1,
       wires: [[]],
     },
+    {
+      id: "w_notif_e2e",
+      type: "ui-notification",
+      z: "tab_e2e",
+      ui: "ui_base_e2e",
+      name: "User Alert",
+      position: "top right",
+      displayTime: 3,
+      showCountdown: true,
+      outputs: 1,
+      allowDismiss: true,
+      dismissText: "Close",
+      allowConfirm: false,
+      confirmText: "Confirm",
+      raw: false,
+      className: "",
+      wires: [[]],
+    },
   ];
 
   fs.writeFileSync(
@@ -473,7 +491,7 @@ test("embedded Node-RED + Dashboard 2.0 E2E: active HMAC RBAC, FCM registration,
     assert.ok(opUiCfg);
     assert.deepEqual(Object.keys(opUiCfg.pages), ["p_overview"]);
     assert.deepEqual(Object.keys(opUiCfg.groups), ["g_overview"]);
-    assert.deepEqual(Object.keys(opUiCfg.widgets).sort(), ["w_push_e2e", "w_txt_overview"]);
+    assert.deepEqual(Object.keys(opUiCfg.widgets).sort(), ["w_notif_e2e", "w_push_e2e", "w_txt_overview"]);
 
     const adminUiCfg = adminClient.events.find((e) => e.event === "ui-config")?.args?.[1];
     assert.deepEqual(Object.keys(adminUiCfg.pages).sort(), ["p_diag", "p_overview"]);
@@ -506,6 +524,42 @@ test("embedded Node-RED + Dashboard 2.0 E2E: active HMAC RBAC, FCM registration,
     await opClient.emit("widget-action", "w_btn_diag", { payload: "restart" });
     await new Promise((r) => setTimeout(r, 100));
     assert.equal(diagTriggered, false);
+
+    // 4b. User-targeted msg._client.user routing & global datastore protection (onIsValidConnection + onCanSaveInStore)
+    const notifNode = RED.nodes.getNode("w_notif_e2e");
+    notifNode.receive({
+      payload: "OP_ONLY_ALERT",
+      _client: { user: { email: "OP@EXAMPLE.COM" } },
+    });
+    await new Promise((r) => setTimeout(r, 80));
+
+    const opTargetedMsgs = await opClient.drain(opServerSocket);
+    const adminTargetedMsgs = await adminClient.drain(adminServerSocket);
+    const opNotifEvt = opTargetedMsgs.find((e) => e.event === "msg-input:w_notif_e2e");
+    assert.ok(opNotifEvt);
+    assert.equal(opNotifEvt.args[0]?.payload, "OP_ONLY_ALERT");
+    assert.equal(opNotifEvt.args[0]?._client?.user, undefined);
+    assert.equal(
+      adminTargetedMsgs.some((e) => e.event === "msg-input:w_notif_e2e"),
+      false
+    );
+    assert.equal(notifNode.getState(), undefined);
+
+    notifNode.receive({
+      payload: "ADMIN_ROLE_ALERT",
+      _client: { user: { role: "admin" } },
+    });
+    await new Promise((r) => setTimeout(r, 80));
+
+    const opRoleMsgs = await opClient.drain(opServerSocket);
+    const adminRoleMsgs = await adminClient.drain(adminServerSocket);
+    assert.equal(
+      opRoleMsgs.some((e) => e.event === "msg-input:w_notif_e2e"),
+      false
+    );
+    const adminNotifEvt = adminRoleMsgs.find((e) => e.event === "msg-input:w_notif_e2e");
+    assert.ok(adminNotifEvt);
+    assert.equal(adminNotifEvt.args[0]?.payload, "ADMIN_ROLE_ALERT");
 
     // 5. Push config & device registration over real Node-RED HTTP pipeline
     const cfgRes = await fetch(`${baseUrl}/dashboard/_fcm/config`, {

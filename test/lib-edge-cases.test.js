@@ -449,6 +449,125 @@ test("dashboardRbac edge cases: ui-control sanitization, widget-sync filtering, 
   assert.equal(enriched._client.user.email, "op@example.com");
 });
 
+test("dashboardRbac: onIsValidConnection, onCanSaveInStore, and onInput user-targeting hooks", () => {
+  const socketUserCache = new Map();
+  const hooks = createDashboardPluginHooks({
+    RED: { nodes: { getNode: () => null, eachNode() {} } },
+    getPluginConfig: () => ({ sharedSecret: "sec" }),
+    socketUserCache,
+  });
+
+  const opUser = {
+    userId: "u_op",
+    email: "op@example.com",
+    name: "Operator One",
+    role: "operator",
+    photoUrl: "https://example.com/op.png",
+  };
+  const opConn = { id: "sock_op", nrConnectUser: opUser };
+  const adminConn = { id: "sock_admin" };
+  socketUserCache.set("sock_admin", {
+    userId: "u_admin",
+    email: "admin@example.com",
+    name: "Admin User",
+    role: "admin",
+  });
+  const localConn = { id: "sock_local" };
+
+  // 1. Messages without an explicit _client.user target allow all connections and allow global store
+  for (const msg of [
+    undefined,
+    null,
+    {},
+    { payload: "ok" },
+    { payload: "ok", _client: {} },
+    { payload: "ok", _client: { user: undefined } },
+    { payload: "ok", _client: { user: null } },
+    { payload: "ok", _client: { user: "" } },
+    { payload: "ok", _client: { user: "   " } },
+    { payload: "ok", _client: { user: {} } },
+  ]) {
+    assert.equal(hooks.onIsValidConnection(opConn, msg), true);
+    assert.equal(hooks.onIsValidConnection(localConn, msg), true);
+    assert.equal(hooks.onCanSaveInStore(msg), true);
+  }
+
+  // 2. Targeted user matching (email case-insensitive, userId, role, name, multi-field AND, array fields, shorthand, echoed user)
+  assert.equal(hooks.onIsValidConnection(opConn, { _client: { user: { email: "OP@EXAMPLE.COM" } } }), true);
+  assert.equal(hooks.onIsValidConnection(adminConn, { _client: { user: { email: "OP@EXAMPLE.COM" } } }), false);
+  assert.equal(hooks.onIsValidConnection(localConn, { _client: { user: { email: "OP@EXAMPLE.COM" } } }), false);
+
+  assert.equal(hooks.onIsValidConnection(opConn, { _client: { user: { userId: "u_op" } } }), true);
+  assert.equal(hooks.onIsValidConnection(adminConn, { _client: { user: { userId: "u_op" } } }), false);
+
+  assert.equal(hooks.onIsValidConnection(adminConn, { _client: { user: { role: "ADMIN" } } }), true);
+  assert.equal(hooks.onIsValidConnection(opConn, { _client: { user: { role: "ADMIN" } } }), false);
+
+  assert.equal(hooks.onIsValidConnection(opConn, { _client: { user: { name: "Operator One" } } }), true);
+  assert.equal(hooks.onIsValidConnection(opConn, { _client: { user: { name: "operator one" } } }), false);
+
+  // Multi-field object uses AND semantics
+  assert.equal(
+    hooks.onIsValidConnection(opConn, { _client: { user: { email: "op@example.com", role: "operator" } } }),
+    true
+  );
+  assert.equal(
+    hooks.onIsValidConnection(opConn, { _client: { user: { email: "op@example.com", role: "admin" } } }),
+    false
+  );
+
+  // Array of field values & array of user targets
+  assert.equal(
+    hooks.onIsValidConnection(opConn, { _client: { user: { role: ["admin", "operator"] } } }),
+    true
+  );
+  assert.equal(
+    hooks.onIsValidConnection(adminConn, { _client: { user: { role: ["admin", "operator"] } } }),
+    true
+  );
+  assert.equal(
+    hooks.onIsValidConnection(opConn, { _client: { user: ["u_admin", "OP@example.com"] } }),
+    true
+  );
+  assert.equal(
+    hooks.onIsValidConnection(adminConn, { _client: { user: [{ userId: "u_admin" }, { email: "other@example.com" }] } }),
+    true
+  );
+
+  // String shorthand matches userId or email
+  assert.equal(hooks.onIsValidConnection(opConn, { _client: { user: "u_op" } }), true);
+  assert.equal(hooks.onIsValidConnection(opConn, { _client: { user: "OP@example.com" } }), true);
+  assert.equal(hooks.onIsValidConnection(adminConn, { _client: { user: "u_op" } }), false);
+
+  // Full echoed user object including photoUrl matches cleanly
+  assert.equal(hooks.onIsValidConnection(opConn, { _client: { user: { ...opUser } } }), true);
+
+  // 3. Fail-closed edge cases (unknown keys, photoUrl-only, empty array)
+  assert.equal(hooks.onIsValidConnection(opConn, { _client: { user: { emial: "op@example.com" } } }), false);
+  assert.equal(
+    hooks.onIsValidConnection(opConn, { _client: { user: { photoUrl: "https://example.com/op.png" } } }),
+    false
+  );
+  assert.equal(hooks.onIsValidConnection(opConn, { _client: { user: [] } }), false);
+
+  // 4. onCanSaveInStore blocks saving any user-targeted message (even without socketId)
+  assert.equal(hooks.onCanSaveInStore({ _client: { user: { email: "op@example.com" } } }), false);
+  assert.equal(hooks.onCanSaveInStore({ _client: { user: { role: "admin" } } }), false);
+  assert.equal(hooks.onCanSaveInStore({ _client: { user: "u_op" } }), false);
+  assert.equal(hooks.onCanSaveInStore({ _client: { user: [] } }), false);
+  assert.equal(hooks.onCanSaveInStore({ _client: { user: { emial: "typo" } } }), false);
+
+  // 5. onInput enriches _client.user from socketUserCache when undefined, but preserves explicit target user
+  const enrichedFromSocket = hooks.onInput({ payload: "hi", _client: { socketId: "sock_admin" } });
+  assert.equal(enrichedFromSocket._client.user.email, "admin@example.com");
+
+  const preservedTarget = hooks.onInput({
+    payload: "hi",
+    _client: { socketId: "sock_admin", user: { email: "op@example.com" } },
+  });
+  assert.equal(preservedTarget._client.user.email, "op@example.com");
+});
+
 test("expressInterceptor edge cases: stack prepend, DELETE _fcm/register, dev email loopback, and payload errors", async () => {
   const stack = [{ name: "d2CatchAll", handle: () => {} }];
   const mockRED = {

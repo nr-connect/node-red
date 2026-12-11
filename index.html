@@ -598,6 +598,7 @@
       copiedDiagnosticsToast: "Redacted diagnostics copied to clipboard.",
       copyDiagnosticsFailedToast: "Couldn't copy diagnostics right now.",
       genericError: "Something went wrong. Please try again.",
+      d2AuthDescription: "NR Connect User (msg._client.user)",
     };
 
     function safeHttpUrl(raw) {
@@ -2027,6 +2028,12 @@
           cleanupPlugin = null;
         }
       },
+    });
+
+    RED.plugins.registerPlugin("nr-connect-d2-auth", {
+      type: "node-red-dashboard-2",
+      auth: true,
+      description: STRINGS.d2AuthDescription,
     });
   })();
 </script>
