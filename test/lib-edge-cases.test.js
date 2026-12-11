@@ -862,7 +862,6 @@ test("expressInterceptor: prepends ahead of existing routes on Express 5 (app.ro
 
   // 2. Real Express 4 app: pre-registered GET / must be intercepted after expressInit
   const express = require("express");
-  const http = require("node:http");
   const app = express();
   app.get("/", (_req, res) => res.send("should-not-render"));
 
@@ -1081,6 +1080,199 @@ test("expressInterceptor: redirects browser LAN navigations to secure NR Connect
     );
     assert.equal(noUrlRes.redirectStatus, null);
     assert.equal(noUrlRes.statusCode, 403);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("expressInterceptor: redirects Cloudflare-fronted host navigations (e.g. Render) when requireSecureAccess is enabled and fails closed otherwise", () => {
+  const secret = "cf_render_redirect_secret";
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nr-cf-redirect-test-"));
+
+  try {
+    const makeRes = () => {
+      const headers = {};
+      return {
+        statusCode: null,
+        redirectStatus: null,
+        redirectLocation: null,
+        body: null,
+        headers,
+        setHeader(k, v) {
+          headers[k.toLowerCase()] = v;
+        },
+        redirect(code, loc) {
+          this.redirectStatus = code;
+          this.redirectLocation = loc;
+        },
+        status(code) {
+          this.statusCode = code;
+          return {
+            json: (payload) => {
+              this.body = payload;
+            },
+          };
+        },
+      };
+    };
+
+    const activeConfig = {
+      tunnelId: "tun_cf_redirect",
+      sharedSecret: secret,
+      requireSecureAccess: true,
+      userDir: tmpDir,
+      url: "https://my-inst.nr-connect.com",
+    };
+
+    const adminStack = [];
+    installAdminInterceptor(
+      { httpAdmin: { _router: { stack: adminStack } } },
+      () => activeConfig
+    );
+    const adminMw = adminStack[0].handle;
+    const nodeMw = createNrConnectMiddleware(() => activeConfig);
+    const failNext = () => {
+      throw new Error("should not call next on unsigned CF-proxied request");
+    };
+
+    // 1. Browser navigation on Render (*.onrender.com) with cf-ray/cf-connecting-ip -> 302 redirect on Editor & Dashboard
+    const editorRes = makeRes();
+    adminMw(
+      {
+        method: "GET",
+        originalUrl: "/#flow/xyz",
+        headers: {
+          host: "nr-connect-test.onrender.com",
+          "cf-ray": "a68111afd91f8327-FSD",
+          "cf-connecting-ip": "198.51.100.10",
+          accept: "text/html,application/xhtml+xml",
+          "sec-fetch-mode": "navigate",
+        },
+        socket: { remoteAddress: "127.0.0.1" },
+      },
+      editorRes,
+      failNext
+    );
+    assert.equal(editorRes.redirectStatus, 302);
+    assert.equal(editorRes.redirectLocation, "https://my-inst.nr-connect.com/#flow/xyz");
+    assert.equal(editorRes.headers["cache-control"], "no-store");
+
+    const dashRes = makeRes();
+    nodeMw(
+      {
+        method: "GET",
+        originalUrl: "/dashboard/overview?tab=1",
+        headers: {
+          host: "nr-connect-test.onrender.com",
+          "cf-ray": "a68111afd91f8327-FSD",
+          accept: "text/html",
+        },
+        socket: { remoteAddress: "10.0.0.5" },
+      },
+      dashRes,
+      failNext
+    );
+    assert.equal(dashRes.redirectStatus, 302);
+    assert.equal(dashRes.redirectLocation, "https://my-inst.nr-connect.com/dashboard/overview?tab=1");
+    assert.equal(dashRes.headers["cache-control"], "no-store");
+
+    // 2. Non-navigation API/XHR/POST on Render host with cf-ray -> 403 JSON
+    for (const reqSpec of [
+      { method: "GET", originalUrl: "/flows", headers: { accept: "application/json" } },
+      { method: "GET", originalUrl: "/flows", headers: { accept: "text/html", "x-requested-with": "XMLHttpRequest" } },
+      { method: "POST", originalUrl: "/flows", headers: { accept: "text/html" } },
+    ]) {
+      const apiRes = makeRes();
+      adminMw(
+        {
+          ...reqSpec,
+          headers: {
+            host: "nr-connect-test.onrender.com",
+            "cf-ray": "a68111afd91f8327-FSD",
+            ...reqSpec.headers,
+          },
+          socket: { remoteAddress: "127.0.0.1" },
+        },
+        apiRes,
+        failNext
+      );
+      assert.equal(apiRes.redirectStatus, null);
+      assert.equal(apiRes.statusCode, 403);
+      assert.match(apiRes.body.error, /Invalid or expired NR Connect signature/);
+    }
+
+    // 3. Invalid X-NR-Connect-Signature on browser navigation -> always 403 JSON (even on different Host)
+    const forgedSigRes = makeRes();
+    adminMw(
+      {
+        method: "GET",
+        originalUrl: "/",
+        headers: {
+          host: "nr-connect-test.onrender.com",
+          "cf-ray": "a68111afd91f8327-FSD",
+          "x-nr-connect-signature": "bad_sig",
+          accept: "text/html",
+          "sec-fetch-mode": "navigate",
+        },
+        socket: { remoteAddress: "127.0.0.1" },
+      },
+      forgedSigRes,
+      failNext
+    );
+    assert.equal(forgedSigRes.redirectStatus, null);
+    assert.equal(forgedSigRes.statusCode, 403);
+
+    // 4. Same host as config.url (including case/port variation), missing Host, or malformed Host -> 403 JSON (no loop)
+    for (const hostHeader of [
+      "my-inst.nr-connect.com",
+      "MY-INST.NR-CONNECT.COM:443",
+      undefined,
+      "evil.com@my-inst.nr-connect.com",
+    ]) {
+      const headers = {
+        "cf-ray": "a68111afd91f8327-FSD",
+        accept: "text/html",
+        "sec-fetch-mode": "navigate",
+      };
+      if (hostHeader !== undefined) {
+        headers.host = hostHeader;
+      }
+      const sameOrBadHostRes = makeRes();
+      adminMw(
+        {
+          method: "GET",
+          originalUrl: "/",
+          headers,
+          socket: { remoteAddress: "127.0.0.1" },
+        },
+        sameOrBadHostRes,
+        failNext
+      );
+      assert.equal(sameOrBadHostRes.redirectStatus, null);
+      assert.equal(sameOrBadHostRes.statusCode, 403);
+    }
+
+    // 5. requireSecureAccess: false (even with .nr-connect-unlock present) still fails closed with 403 and never calls next()
+    fs.writeFileSync(path.join(tmpDir, ".nr-connect-unlock"), "1");
+    activeConfig.requireSecureAccess = false;
+    const disabledRes = makeRes();
+    adminMw(
+      {
+        method: "GET",
+        originalUrl: "/",
+        headers: {
+          host: "nr-connect-test.onrender.com",
+          "cf-ray": "a68111afd91f8327-FSD",
+          accept: "text/html",
+          "sec-fetch-mode": "navigate",
+        },
+        socket: { remoteAddress: "127.0.0.1" },
+      },
+      disabledRes,
+      failNext
+    );
+    assert.equal(disabledRes.redirectStatus, null);
+    assert.equal(disabledRes.statusCode, 403);
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }

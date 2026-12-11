@@ -581,7 +581,7 @@ describe("UINrConnectProfile widget", () => {
       permission: "granted",
       existingSubscription: { unsubscribe: vi.fn(async () => true) },
     });
-    const fetchMock = vi.fn(async (url, init) => {
+    const fetchMock = vi.fn(async (url, _init) => {
       const urlStr = String(url);
       if (urlStr.endsWith("/_nrc/me")) {
         return {

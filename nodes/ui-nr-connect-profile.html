@@ -1,8 +1,10 @@
 <script type="text/javascript">
   (function () {
-    var categoryKey = "@flowfuse/node-red-dashboard/ui-base:ui-base.label.category";
-    var translatedCategory = typeof RED._ === "function" ? RED._(categoryKey) : "";
-    var widgetCategory =
+    "use strict";
+
+    const categoryKey = "@flowfuse/node-red-dashboard/ui-base:ui-base.label.category";
+    const translatedCategory = typeof RED._ === "function" ? RED._(categoryKey) : "";
+    const widgetCategory =
       translatedCategory &&
       translatedCategory !== categoryKey &&
       translatedCategory !== "ui-base.label.category"
@@ -19,8 +21,8 @@
           type: "ui-group",
           required: false,
           validate: function () {
-            var p = $("#node-input-placement").val() || this.placement || "group";
-            var g =
+            const p = $("#node-input-placement").val() || this.placement || "group";
+            const g =
               $("#node-input-group").val() !== undefined
                 ? $("#node-input-group").val()
                 : this.group;
@@ -31,8 +33,8 @@
           type: "ui-base",
           required: false,
           validate: function () {
-            var p = $("#node-input-placement").val() || this.placement || "group";
-            var u =
+            const p = $("#node-input-placement").val() || this.placement || "group";
+            const u =
               $("#node-input-ui").val() !== undefined
                 ? $("#node-input-ui").val()
                 : this.ui;
@@ -43,15 +45,15 @@
         width: {
           value: 0,
           validate: function (v) {
-            var p = $("#node-input-placement").val() || this.placement || "group";
+            const p = $("#node-input-placement").val() || this.placement || "group";
             if (p === "appbar") {
               $("#node-input-size").toggleClass("input-error", false);
               return true;
             }
-            var width = v || 0;
-            var currentGroup = $("#node-input-group").val() || this.group;
-            var groupNode = RED.nodes.node(currentGroup);
-            var valid = !groupNode || +width <= +groupNode.width;
+            const width = v || 0;
+            const currentGroup = $("#node-input-group").val() || this.group;
+            const groupNode = RED.nodes.node(currentGroup);
+            const valid = !groupNode || +width <= +groupNode.width;
             $("#node-input-size").toggleClass("input-error", !valid);
             return valid;
           },
@@ -76,13 +78,13 @@
         return this.name ? "node_label_italic" : "";
       },
       oneditprepare: function () {
-        var $placement = $("#node-input-placement");
+        const $placement = $("#node-input-placement");
         if (!$placement.val()) {
           $placement.val(this.placement || "group");
         }
 
-        var $size = $("#node-input-size");
-        var sizerOpts = {
+        const $size = $("#node-input-size");
+        const sizerOpts = {
           width: "#node-input-width",
           height: "#node-input-height",
           group: "#node-input-group",
@@ -94,13 +96,13 @@
         }
 
         function updatePlacementRows() {
-          var isAppBar = $placement.val() === "appbar";
+          const isAppBar = $placement.val() === "appbar";
           $(".nrc-row-group").toggle(!isAppBar);
           $(".nrc-row-ui").toggle(isAppBar);
         }
 
         function updatePushRows() {
-          var showPush = Boolean($("#node-input-showPushToggle").prop("checked"));
+          const showPush = Boolean($("#node-input-showPushToggle").prop("checked"));
           $(".nrc-row-push").toggle(showPush);
         }
 

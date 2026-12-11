@@ -640,6 +640,17 @@
       return "https://nr-connect.com/support";
     }
 
+    function appendExternalLink($parent, href, text) {
+      return $("<a>", {
+        class: "nrc-link",
+        href: href,
+        target: "_blank",
+        rel: "noopener noreferrer",
+      })
+        .text(text)
+        .appendTo($parent);
+    }
+
     function isSelfLockoutRisk(status) {
       const publicUrl = safeHttpUrl(status && status.url);
       if (!publicUrl || !window.location || !window.location.hostname) return false;
@@ -1206,41 +1217,10 @@
           const $formFooter = $("<div>", { class: "nrc-footer" }).appendTo($formView);
           const $formLinks = $("<div>", { class: "nrc-footer-links" }).appendTo($formFooter);
 
-          $("<a>", {
-            class: "nrc-link",
-            href: QUICKSTART_DOCS_URL,
-            target: "_blank",
-            rel: "noopener noreferrer",
-          })
-            .text(STRINGS.setupGuideLink)
-            .appendTo($formLinks);
-
-          $("<a>", {
-            class: "nrc-link",
-            href: buildSupportUrl(null),
-            target: "_blank",
-            rel: "noopener noreferrer",
-          })
-            .text(STRINGS.supportLink)
-            .appendTo($formLinks);
-
-          $("<a>", {
-            class: "nrc-link",
-            href: COMMUNITY_ISSUES_URL,
-            target: "_blank",
-            rel: "noopener noreferrer",
-          })
-            .text(STRINGS.reportIssueLink)
-            .appendTo($formLinks);
-
-          $("<a>", {
-            class: "nrc-link",
-            href: STATUS_URL,
-            target: "_blank",
-            rel: "noopener noreferrer",
-          })
-            .text(STRINGS.statusLink)
-            .appendTo($formLinks);
+          appendExternalLink($formLinks, QUICKSTART_DOCS_URL, STRINGS.setupGuideLink);
+          appendExternalLink($formLinks, buildSupportUrl(null), STRINGS.supportLink);
+          appendExternalLink($formLinks, COMMUNITY_ISSUES_URL, STRINGS.reportIssueLink);
+          appendExternalLink($formLinks, STATUS_URL, STRINGS.statusLink);
 
           $("<button>", {
             type: "button",
@@ -1919,42 +1899,12 @@
           const $links = $("<div>", { class: "nrc-footer-links" }).appendTo($footer);
 
           if (manageUrl) {
-            $("<a>", {
-              class: "nrc-link",
-              href: manageUrl,
-              target: "_blank",
-              rel: "noopener noreferrer",
-            })
-              .text(STRINGS.manageLink)
-              .appendTo($links);
+            appendExternalLink($links, manageUrl, STRINGS.manageLink);
           }
 
-          $("<a>", {
-            class: "nrc-link",
-            href: supportUrl,
-            target: "_blank",
-            rel: "noopener noreferrer",
-          })
-            .text(STRINGS.supportLink)
-            .appendTo($links);
-
-          $("<a>", {
-            class: "nrc-link",
-            href: COMMUNITY_ISSUES_URL,
-            target: "_blank",
-            rel: "noopener noreferrer",
-          })
-            .text(STRINGS.reportIssueLink)
-            .appendTo($links);
-
-          $("<a>", {
-            class: "nrc-link",
-            href: STATUS_URL,
-            target: "_blank",
-            rel: "noopener noreferrer",
-          })
-            .text(STRINGS.statusLink)
-            .appendTo($links);
+          appendExternalLink($links, supportUrl, STRINGS.supportLink);
+          appendExternalLink($links, COMMUNITY_ISSUES_URL, STRINGS.reportIssueLink);
+          appendExternalLink($links, STATUS_URL, STRINGS.statusLink);
 
           $("<button>", {
             type: "button",
@@ -1976,7 +1926,7 @@
               .appendTo($links);
 
             const $disconnectRow = $("<div>", { class: "nrc-actions" }).appendTo($footer);
-            const $disconnectBtn = $("<button>", {
+            $("<button>", {
               type: "button",
               id: "nrc-disconnect-btn",
               class: "red-ui-button nrc-btn-danger",

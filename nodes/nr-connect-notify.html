@@ -1,159 +1,163 @@
 <script type="text/javascript">
-  RED.nodes.registerType("nr-connect-notify", {
-    category: "network",
-    color: "#e6625d",
-    defaults: {
-      name: { value: "" },
-      title: { value: "Node-RED Alert" },
-      titleType: { value: "str" },
-      body: { value: "payload" },
-      bodyType: { value: "msg" },
-      pageId: { value: "" },
-      target: { value: "all" },
-      emails: {
-        value: "",
-        validate: function (v) {
-          var target = $("#node-input-target").length
-            ? $("#node-input-target").val()
-            : this.target || "all";
-          if (target !== "emails") return true;
-          return String(v || "")
-            .split(/[,;\n]+/)
-            .some(function (entry) {
-              return entry.trim().length > 0;
-            });
-        }
+  (function () {
+    "use strict";
+
+    RED.nodes.registerType("nr-connect-notify", {
+      category: "network",
+      color: "#e6625d",
+      defaults: {
+        name: { value: "" },
+        title: { value: "Node-RED Alert" },
+        titleType: { value: "str" },
+        body: { value: "payload" },
+        bodyType: { value: "msg" },
+        pageId: { value: "" },
+        target: { value: "all" },
+        emails: {
+          value: "",
+          validate: function (v) {
+            const target = $("#node-input-target").length
+              ? $("#node-input-target").val()
+              : this.target || "all";
+            if (target !== "emails") return true;
+            return String(v || "")
+              .split(/[,;\n]+/)
+              .some(function (entry) {
+                return entry.trim().length > 0;
+              });
+          }
+        },
+        url: { value: "" },
+        tag: { value: "" },
+        urgency: { value: "normal" },
+        requireInteraction: { value: false }
       },
-      url: { value: "" },
-      tag: { value: "" },
-      urgency: { value: "normal" },
-      requireInteraction: { value: false }
-    },
-    inputs: 1,
-    outputs: 1,
-    icon: "font-awesome/fa-bell",
-    align: "right",
-    paletteLabel: "nrc notify",
-    label: function () {
-      return this.name || "nrc notify";
-    },
-    labelStyle: function () {
-      return this.name ? "node_label_italic" : "";
-    },
-    oneditprepare: function () {
-      var savedPageId = this.pageId || "";
+      inputs: 1,
+      outputs: 1,
+      icon: "font-awesome/fa-bell",
+      align: "right",
+      paletteLabel: "nrc notify",
+      label: function () {
+        return this.name || "nrc notify";
+      },
+      labelStyle: function () {
+        return this.name ? "node_label_italic" : "";
+      },
+      oneditprepare: function () {
+        const savedPageId = this.pageId || "";
 
-      $("#node-input-title").typedInput({
-        default: "str",
-        types: ["str", "msg", "flow", "global"],
-        typeField: "#node-input-titleType"
-      });
-
-      $("#node-input-body").typedInput({
-        default: "msg",
-        types: ["msg", "str", "flow", "global"],
-        typeField: "#node-input-bodyType"
-      });
-
-      function updateTargetVisibility() {
-        var target = $("#node-input-target").val();
-        var isEmails = target === "emails";
-        $("#node-row-emails").toggle(isEmails);
-        if (!isEmails) {
-          $("#node-input-emails").toggleClass("input-error", false);
-        } else {
-          var hasEmail = String($("#node-input-emails").val() || "")
-            .split(/[,;\n]+/)
-            .some(function (entry) {
-              return entry.trim().length > 0;
-            });
-          $("#node-input-emails").toggleClass("input-error", !hasEmail);
-        }
-      }
-      $("#node-input-target").on("change", updateTargetVisibility);
-      $("#node-input-emails")
-        .on("input", updateTargetVisibility)
-        .on("change", updateTargetVisibility);
-      updateTargetVisibility();
-
-      var hasAdvancedValues = Boolean(
-        (this.url && String(this.url).trim()) ||
-        (this.tag && String(this.tag).trim()) ||
-        (this.urgency && this.urgency !== "normal") ||
-        this.requireInteraction
-      );
-      var advancedExpanded = hasAdvancedValues;
-
-      function updateAdvancedSection() {
-        $("#node-notify-advanced-section").toggle(advancedExpanded);
-        $("#node-notify-advanced-icon")
-          .toggleClass("fa-caret-down", advancedExpanded)
-          .toggleClass("fa-caret-right", !advancedExpanded);
-        $("#node-notify-advanced-toggle").attr(
-          "aria-expanded",
-          advancedExpanded ? "true" : "false"
-        );
-      }
-
-      $("#node-notify-advanced-toggle").on("click", function (e) {
-        if (e && typeof e.preventDefault === "function") e.preventDefault();
-        advancedExpanded = !advancedExpanded;
-        updateAdvancedSection();
-      });
-      updateAdvancedSection();
-
-      var $pageSelect = $("#node-input-pageId");
-      var $pageHint = $("#node-notify-page-hint");
-      $.getJSON("nr-connect/status")
-        .done(function (status) {
-          $pageSelect.empty();
-          $pageSelect.append(
-            $("<option></option>").val("").text("Any page (no page restriction)")
-          );
-          var pages = Array.isArray(status && status.pages) ? status.pages : [];
-          var foundSaved = savedPageId === "";
-          var addedCount = 0;
-          pages.forEach(function (p) {
-            if (!p || !p.id) return;
-            if (p.id === savedPageId) foundSaved = true;
-            var label = (p.name || "Untitled Page") + " (" + (p.path || "/") + ")";
-            $pageSelect.append($("<option></option>").val(p.id).text(label));
-            addedCount += 1;
-          });
-          if (savedPageId && !foundSaved) {
-            $pageSelect.append(
-              $("<option></option>").val(savedPageId).text("Page ID: " + savedPageId)
-            );
-          }
-          $pageSelect.val(savedPageId);
-          if (addedCount > 0) {
-            $pageHint.text(
-              "Optional: restricts delivery to users who can view this page and opens it on click."
-            );
-          } else {
-            $pageHint.text(
-              "No Dashboard 2.0 pages synced yet. Deploy a Dashboard 2.0 page to scope alerts by page."
-            );
-          }
-        })
-        .fail(function () {
-          var hasSavedOption =
-            savedPageId &&
-            $pageSelect.find("option").filter(function () {
-              return this.value === savedPageId;
-            }).length > 0;
-          if (savedPageId && !hasSavedOption) {
-            $pageSelect.append(
-              $("<option></option>").val(savedPageId).text("Page ID: " + savedPageId)
-            );
-          }
-          $pageSelect.val(savedPageId);
-          $pageHint.text(
-            "Could not load Dashboard 2.0 pages (NR Connect may be offline)."
-          );
+        $("#node-input-title").typedInput({
+          default: "str",
+          types: ["str", "msg", "flow", "global"],
+          typeField: "#node-input-titleType"
         });
-    }
-  });
+
+        $("#node-input-body").typedInput({
+          default: "msg",
+          types: ["msg", "str", "flow", "global"],
+          typeField: "#node-input-bodyType"
+        });
+
+        function updateTargetVisibility() {
+          const target = $("#node-input-target").val();
+          const isEmails = target === "emails";
+          $("#node-row-emails").toggle(isEmails);
+          if (!isEmails) {
+            $("#node-input-emails").toggleClass("input-error", false);
+          } else {
+            const hasEmail = String($("#node-input-emails").val() || "")
+              .split(/[,;\n]+/)
+              .some(function (entry) {
+                return entry.trim().length > 0;
+              });
+            $("#node-input-emails").toggleClass("input-error", !hasEmail);
+          }
+        }
+        $("#node-input-target").on("change", updateTargetVisibility);
+        $("#node-input-emails")
+          .on("input", updateTargetVisibility)
+          .on("change", updateTargetVisibility);
+        updateTargetVisibility();
+
+        const hasAdvancedValues = Boolean(
+          (this.url && String(this.url).trim()) ||
+          (this.tag && String(this.tag).trim()) ||
+          (this.urgency && this.urgency !== "normal") ||
+          this.requireInteraction
+        );
+        let advancedExpanded = hasAdvancedValues;
+
+        function updateAdvancedSection() {
+          $("#node-notify-advanced-section").toggle(advancedExpanded);
+          $("#node-notify-advanced-icon")
+            .toggleClass("fa-caret-down", advancedExpanded)
+            .toggleClass("fa-caret-right", !advancedExpanded);
+          $("#node-notify-advanced-toggle").attr(
+            "aria-expanded",
+            advancedExpanded ? "true" : "false"
+          );
+        }
+
+        $("#node-notify-advanced-toggle").on("click", function (e) {
+          if (e && typeof e.preventDefault === "function") e.preventDefault();
+          advancedExpanded = !advancedExpanded;
+          updateAdvancedSection();
+        });
+        updateAdvancedSection();
+
+        const $pageSelect = $("#node-input-pageId");
+        const $pageHint = $("#node-notify-page-hint");
+        $.getJSON("nr-connect/status")
+          .done(function (status) {
+            $pageSelect.empty();
+            $pageSelect.append(
+              $("<option></option>").val("").text("Any page (no page restriction)")
+            );
+            const pages = Array.isArray(status && status.pages) ? status.pages : [];
+            let foundSaved = savedPageId === "";
+            let addedCount = 0;
+            pages.forEach(function (p) {
+              if (!p || !p.id) return;
+              if (p.id === savedPageId) foundSaved = true;
+              const label = (p.name || "Untitled Page") + " (" + (p.path || "/") + ")";
+              $pageSelect.append($("<option></option>").val(p.id).text(label));
+              addedCount += 1;
+            });
+            if (savedPageId && !foundSaved) {
+              $pageSelect.append(
+                $("<option></option>").val(savedPageId).text("Page ID: " + savedPageId)
+              );
+            }
+            $pageSelect.val(savedPageId);
+            if (addedCount > 0) {
+              $pageHint.text(
+                "Optional: restricts delivery to users who can view this page and opens it on click."
+              );
+            } else {
+              $pageHint.text(
+                "No Dashboard 2.0 pages synced yet. Deploy a Dashboard 2.0 page to scope alerts by page."
+              );
+            }
+          })
+          .fail(function () {
+            const hasSavedOption =
+              savedPageId &&
+              $pageSelect.find("option").filter(function () {
+                return this.value === savedPageId;
+              }).length > 0;
+            if (savedPageId && !hasSavedOption) {
+              $pageSelect.append(
+                $("<option></option>").val(savedPageId).text("Page ID: " + savedPageId)
+              );
+            }
+            $pageSelect.val(savedPageId);
+            $pageHint.text(
+              "Could not load Dashboard 2.0 pages (NR Connect may be offline)."
+            );
+          });
+      }
+    });
+  })();
 </script>
 
 <script type="text/html" data-template-name="nr-connect-notify">

@@ -1,0 +1,52 @@
+# Changelog
+
+All notable changes to `@nr-connect/node-red` are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [1.1.1] - 2026-12-10
+
+### Fixed
+- Redirect unauthenticated browser navigations on third-party proxy hosts (such as Render `*.onrender.com`) to the instance's secure NR Connect URL when Require secure access is enabled, while remaining fail-closed for APIs, invalid signatures, same-host requests, and disabled lockdown.
+
+### Changed
+- Extracted shared HTTP/request utilities, deduplicated UI/runtime helpers, added ESLint checks (`npm run lint`), and expanded open-source repository documentation and contribution templates.
+
+## [1.1.0] - 2026-12-10
+
+### Added
+- Opt-in unauthenticated health check endpoint (`NR_CONNECT_HEALTH_PATH`) on `RED.server`.
+- Automatic forwarding of `RENDER_EXTERNAL_URL` during portal check-in when hosted on Render web services.
+- Branded SVG QR code generation and download (PNG/SVG) in the NR Connect sidebar (`/nr-connect/qr`).
+
+### Security
+- Hardened signature verification with strict timestamp replay windows, method/pathname binding, and removal of legacy signature fallback.
+- Enforced Dashboard 2.0 page-level RBAC across `ui-config`, live broadcasts, widget actions, `_setup`, and `_debug` stores, and scrubbed user identity metadata from cross-client broadcasts.
+- Enforced `admin` role checks on Editor HTTP routes and `/comms` WebSocket upgrades, and fail-closed verification when proxy or signature headers are present.
+- Added bounded connector download limits, timeout signals, regular-file validation, and sanitized runtime error logs.
+
+### Changed
+- Default periodic portal sync interval set to 15 minutes (server-configurable with jitter) and debounced deploy syncs.
+- Cleaned up `RED.server` listeners, timers, and socket caches cleanly on plugin unload and process shutdown.
+
+## [1.0.7] - 2026-12-08
+
+### Added
+- Signed `/_nrc/status` probe endpoint on `RED.server` for runtime session diagnostics.
+- Improved connector update recovery in the Node-RED sidebar when the connection drops briefly during a binary swap.
+
+## [1.0.6] - 2026-12-05
+
+### Added
+- Self-hosted Node-RED `docker/` image definition with multi-arch support (`linux/amd64`, `linux/arm64`), SLSA provenance, and SBOM generation.
+
+## [1.0.5] - 2026-12-02
+
+### Changed
+- Improved host-managed connector update messaging in the sidebar and error handling during transient network drops.
+
+## [1.0.0] - 2026-11-28
+
+### Added
+- Initial public release of `@nr-connect/node-red` with zero-config remote access, FlowFuse Dashboard 2.0 multi-user authentication & page-level RBAC, public webhooks, and Web Push notifications (`nrc notify` and `nrc profile`).

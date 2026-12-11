@@ -1,6 +1,6 @@
 {
   "name": "@nr-connect/node-red",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "description": "Zero-config remote access, FlowFuse Dashboard 2.0 multi-user authentication & page-level RBAC, public webhooks, and push notifications for Node-RED",
   "author": "NR Connect <support@nr-connect.com> (https://app.nr-connect.com)",
   "homepage": "https://app.nr-connect.com/docs",
@@ -24,10 +24,11 @@
   ],
   "scripts": {
     "build:ui": "vite build",
+    "lint": "eslint .",
     "test:node": "node --test test/plugin.test.js test/nodes.test.js test/lib-edge-cases.test.js test/status-and-sync.test.js test/runtime-smoke.test.js test/runtime-e2e.test.js",
     "test:ui": "vitest run",
     "test": "npm run test:node && npm run test:ui",
-    "prepublishOnly": "npm run build:ui && npm test"
+    "prepublishOnly": "npm run lint && npm run build:ui && npm test"
   },
   "publishConfig": {
     "access": "public"
@@ -80,8 +81,10 @@
   },
   "license": "MIT",
   "devDependencies": {
+    "@eslint/js": "^9.39.1",
     "@flowfuse/node-red-dashboard": "^1.36.1",
     "@vue/test-utils": "^2.6.0",
+    "eslint": "^9.39.1",
     "express": "^4.22.3",
     "happy-dom": "^21.0.4",
     "node-red": "^5.0.9",

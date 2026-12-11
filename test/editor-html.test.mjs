@@ -370,7 +370,9 @@ describe("Node-RED editor HTML definitions and sidebar plugin", () => {
         if (opts.url === "nr-connect/connect") {
           const parsed = JSON.parse(opts.data);
           if (parsed.code === "bad-code") {
-            throw { responseJSON: { error: "That code isn't valid. Copy it again from NR Connect." } };
+            throw Object.assign(new Error("Invalid code"), {
+              responseJSON: { error: "That code isn't valid. Copy it again from NR Connect." },
+            });
           }
           statusPayload = {
             connected: true,

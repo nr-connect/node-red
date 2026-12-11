@@ -2,6 +2,11 @@
 
 # @nr-connect/node-red — NR Connect for Node-RED
 
+[![npm version](https://img.shields.io/npm/v/@nr-connect/node-red)](https://www.npmjs.com/package/@nr-connect/node-red)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
+[![Node.js >= 18](https://img.shields.io/badge/node-%3E%3D18.0.0-brightgreen)](https://nodejs.org/)
+[![Node-RED >= 3.0](https://img.shields.io/badge/Node--RED-%3E%3D3.0.0-red)](https://nodered.org/)
+
 **Zero-config remote access, FlowFuse Dashboard 2.0 multi-user authentication & page-level RBAC, public webhooks, and push notifications for self-hosted Node-RED (`>= 3.0.0`).**
 
 Connect your local Node-RED in 60 seconds with **zero edits to `settings.js`**, **zero port-forwarding**, and **zero reverse-proxy maintenance**. Visit [NR Connect for Node-RED](https://app.nr-connect.com) to get started free or explore [Dashboard 2.0 authentication](https://app.nr-connect.com/solutions/dashboard-2-authentication).
@@ -177,6 +182,21 @@ When **Require secure access** (`requireSecureAccess`) is enabled in NR Connect,
 - **Public Webhooks & APIs:** [Create a public webhook or API route](https://app.nr-connect.com/docs/webhooks)
 - **Push Notifications:** [Send push notifications from Node-RED flows](https://app.nr-connect.com/docs/push-notifications)
 - **Comparisons:** [NR Connect vs FlowFuse](https://app.nr-connect.com/vs/flowfuse) · [NR Connect vs Remote-RED](https://app.nr-connect.com/vs/remote-red)
+
+---
+
+## Development & Contributing
+
+Contributions are welcome! All runtime code is plain, unminified JavaScript with zero runtime dependencies.
+
+```bash
+npm install
+npm run lint      # ESLint across runtime, UI, and test files
+npm test          # Node.js runtime tests + Vitest UI tests
+npm run build:ui  # Rebuild Dashboard 2.0 widget UMD bundle
+```
+
+See [CONTRIBUTING.md](https://github.com/nr-connect/node-red/blob/main/CONTRIBUTING.md) for guidelines, [CHANGELOG.md](https://github.com/nr-connect/node-red/blob/main/CHANGELOG.md) for release history, and [SECURITY.md](https://github.com/nr-connect/node-red/blob/main/SECURITY.md) for reporting vulnerabilities.
 
 ---
 
