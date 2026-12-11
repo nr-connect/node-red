@@ -465,6 +465,10 @@ export default {
   unmounted() {
     this.isUnmounted = true;
     this.detachSessionRecoveryListeners();
+    if (this._teleportTimer) {
+      clearTimeout(this._teleportTimer);
+      this._teleportTimer = null;
+    }
     if (this._teleportObserver) {
       this._teleportObserver.disconnect();
       this._teleportObserver = null;
@@ -509,10 +513,24 @@ export default {
           this.teleportReady = true;
           observer.disconnect();
           this._teleportObserver = null;
+          if (this._teleportTimer) {
+            clearTimeout(this._teleportTimer);
+            this._teleportTimer = null;
+          }
         }
       });
       this._teleportObserver = observer;
       observer.observe(document.body, { childList: true, subtree: true });
+      this._teleportTimer = setTimeout(() => {
+        this._teleportTimer = null;
+        if (this._teleportObserver === observer) {
+          observer.disconnect();
+          this._teleportObserver = null;
+        }
+      }, 10000);
+      if (typeof this._teleportTimer.unref === "function") {
+        this._teleportTimer.unref();
+      }
     },
     async fetchProfileData() {
       const cached = profileCache.get(this.basePath);
@@ -1149,9 +1167,20 @@ export default {
           data?.ok === true &&
           typeof data.signedOutUrl === "string" &&
           data.signedOutUrl.startsWith("/") &&
-          !data.signedOutUrl.startsWith("//")
+          !/^\/[\\/]/.test(data.signedOutUrl)
         ) {
-          return data.signedOutUrl;
+          const origin =
+            typeof window !== "undefined" && window.location?.origin
+              ? window.location.origin
+              : "https://localhost";
+          try {
+            const parsed = new URL(data.signedOutUrl, origin);
+            if (parsed.origin === origin) {
+              return data.signedOutUrl;
+            }
+          } catch {
+            return null;
+          }
         }
         return null;
       } catch {

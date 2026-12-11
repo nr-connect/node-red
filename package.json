@@ -1,6 +1,6 @@
 {
   "name": "@nr-connect/node-red",
-  "version": "1.0.7",
+  "version": "1.1.0",
   "description": "Zero-config remote access, FlowFuse Dashboard 2.0 multi-user authentication & page-level RBAC, public webhooks, and push notifications for Node-RED",
   "author": "NR Connect <support@nr-connect.com> (https://app.nr-connect.com)",
   "homepage": "https://app.nr-connect.com/docs",

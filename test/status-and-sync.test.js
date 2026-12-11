@@ -30,18 +30,14 @@ function signStatusHeaders({
   pages = ["p1"],
   timestamp = String(Date.now()),
   purpose = "status",
-  includeV2 = true,
+  includeSig = true,
   overrideStatusSig,
 }) {
   const userJson = JSON.stringify(user);
   const pagesJson = JSON.stringify(pages);
   const sig = crypto
     .createHmac("sha256", sharedSecret)
-    .update(`${timestamp}.${userJson}.${pagesJson}`)
-    .digest("hex");
-  const sigV2 = crypto
-    .createHmac("sha256", sharedSecret)
-    .update(`${timestamp}.GET./_nrc/status.${userJson}.${pagesJson}`)
+    .update(`${timestamp}.${tunnelId}.GET./_nrc/status.${userJson}.${pagesJson}`)
     .digest("hex");
   const statusSig =
     overrideStatusSig ??
@@ -54,8 +50,7 @@ function signStatusHeaders({
     "x-nr-connect-timestamp": timestamp,
     "x-nr-connect-user": userJson,
     "x-nr-connect-allowed-pages": pagesJson,
-    "x-nr-connect-signature": sig,
-    ...(includeV2 ? { "x-nr-connect-signature-v2": sigV2 } : {}),
+    ...(includeSig ? { "x-nr-connect-signature": sig } : {}),
     "x-nr-connect-purpose": purpose,
     "x-nr-connect-status-signature": statusSig,
   };
@@ -141,11 +136,11 @@ test("statusEndpoint: serves signed GET /_nrc/status on RED.server, enforces fai
     assert.equal(loopbackRes.status, 403);
     assert.equal(loopbackRes.json.error, "forbidden");
 
-    // 3. Missing V2 signature, wrong purpose, or wrong tunnelId rejected with 403
-    const noV2 = await httpRequest(port, "/_nrc/status", {
-      headers: signStatusHeaders({ sharedSecret: secret, tunnelId: "inst_status_test", includeV2: false }),
+    // 3. Missing signature, wrong purpose, or wrong tunnelId rejected with 403
+    const noSig = await httpRequest(port, "/_nrc/status", {
+      headers: signStatusHeaders({ sharedSecret: secret, tunnelId: "inst_status_test", includeSig: false }),
     });
-    assert.equal(noV2.status, 403);
+    assert.equal(noSig.status, 403);
 
     const wrongPurpose = await httpRequest(port, "/_nrc/status", {
       headers: signStatusHeaders({ sharedSecret: secret, tunnelId: "inst_status_test", purpose: "other" }),
@@ -337,11 +332,17 @@ test("styled QR generator and /nr-connect/qr admin route validate paths and retu
   };
   assert.equal(invoke({ path: "//evil.com" }).statusCode, 400);
 
+  assert.equal(invoke({ path: "/overview" }).statusCode, 200);
   const okRes = invoke({ path: "/overview" });
   assert.equal(okRes.statusCode, 200);
   assert.equal(okRes.body.url, "https://plant.nr-connect.com/overview");
   assert.equal(okRes.body.filenameBase, "plant-pi-qr");
   assert.ok(okRes.body.svg.startsWith("<svg "));
+
+  // Over-length URL returns 400 JSON instead of unhandled 500
+  const tooLongRes = invoke({ path: "/" + "a".repeat(250) });
+  assert.equal(tooLongRes.statusCode, 400);
+  assert.match(tooLongRes.body.error, /too long/i);
 });
 
 test("pageSyncAgent detects httpAdminRoot and includes editorPath in portal sync", async () => {
@@ -378,7 +379,7 @@ test("pageSyncAgent detects httpAdminRoot and includes editorPath in portal sync
   assert.equal(sentBody.editorPath, "/admin");
 });
 
-test("encodeByteModeLevelH produces ISO/IEC 18004 compliant format bits and decodable payloads across versions 1..10", () => {
+test("encodeByteModeLevelH produces ISO/IEC 18004 compliant format bits and decodable payloads across versions 1..15", () => {
   const { encodeByteModeLevelH } = require("../lib/qrCode");
 
   const LEVEL_H_SPEC = [
@@ -393,6 +394,11 @@ test("encodeByteModeLevelH produces ISO/IEC 18004 compliant format bits and deco
     [86, 26, 4, 14, 2, 15],
     [100, 24, 4, 12, 4, 13],
     [122, 28, 6, 15, 2, 16],
+    [140, 24, 3, 12, 8, 13],
+    [158, 28, 7, 14, 4, 15],
+    [180, 22, 12, 11, 4, 12],
+    [197, 24, 11, 12, 5, 13],
+    [223, 24, 11, 12, 7, 13],
   ];
   const ALIGNMENT_CENTERS = [
     null,
@@ -406,6 +412,11 @@ test("encodeByteModeLevelH produces ISO/IEC 18004 compliant format bits and deco
     [6, 24, 42],
     [6, 26, 46],
     [6, 28, 50],
+    [6, 30, 54],
+    [6, 32, 58],
+    [6, 34, 62],
+    [6, 26, 46, 66],
+    [6, 26, 48, 70],
   ];
 
   function applyMaskBit(mask, r, c) {
@@ -479,13 +490,15 @@ test("encodeByteModeLevelH produces ISO/IEC 18004 compliant format bits and deco
     "https://plant-01.nr-connect.com/dashboard/overview?tab=sensors", // v7
     "https://very-long-instance-name.nr-connect.com/dashboard/some/really/deep/path/here?foo=bar&baz=1234567890", // v10
     "a".repeat(119), // v10 max capacity
+    "a".repeat(150), // v12
+    "a".repeat(220), // v15 max capacity
   ];
 
   for (const payload of payloads) {
     const matrix = encodeByteModeLevelH(payload);
     const size = matrix.size;
     const version = (size - 17) / 4;
-    assert.ok(Number.isInteger(version) && version >= 1 && version <= 10);
+    assert.ok(Number.isInteger(version) && version >= 1 && version <= 15);
 
     // Extract Copy 1 (MSB -> LSB): (8,0..5), (8,7), (8,8), (7,8), (5..0,8)
     let copy1 = 0;

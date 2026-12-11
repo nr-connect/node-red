@@ -11,8 +11,9 @@ if [ "${NR_CONNECT_STARTER_FLOW:-}" = "true" ]; then
 fi
 
 if [ "${NR_CONNECT_INSTALL_DASHBOARD:-}" = "true" ] && [ ! -d "${USER_DIR}/node_modules/@flowfuse/node-red-dashboard" ] && [ ! -d "/usr/src/node-red/node_modules/@flowfuse/node-red-dashboard" ]; then
-  echo "[NR Connect] Installing @flowfuse/node-red-dashboard into ${USER_DIR}..."
-  npm --prefix "${USER_DIR}" install --omit=dev --no-audit --no-fund @flowfuse/node-red-dashboard
+  DASHBOARD_VER="${NR_CONNECT_DASHBOARD_VERSION:-^1.36.1}"
+  echo "[NR Connect] Installing @flowfuse/node-red-dashboard@${DASHBOARD_VER} into ${USER_DIR}..."
+  npm --prefix "${USER_DIR}" install --omit=dev --no-audit --no-fund "@flowfuse/node-red-dashboard@${DASHBOARD_VER}"
 fi
 
 if [ "${NR_CONNECT_STARTER_FLOW:-}" = "true" ] && [ -f "${STARTER_FLOW}" ]; then

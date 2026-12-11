@@ -1047,4 +1047,31 @@ describe("UINrConnectProfile widget", () => {
     expect(typeof exported.UINrConnectProfile.render).toBe("function");
     expect(typeof exported.UINrConnectProfile.methods.onPushToggle).toBe("function");
   });
+
+  it("rejects unsafe backslash signedOutUrl paths from clearEdgeSession", async () => {
+    createBrowserMocks({ permission: "default" });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url) => {
+        const u = String(url);
+        if (u.endsWith("/_nrc/me")) {
+          return { ok: true, status: 200, json: async () => ({ user: null, local: true }) };
+        }
+        if (u.endsWith("/_nrc/signout")) {
+          return {
+            ok: true,
+            status: 200,
+            headers: { get: () => "application/json" },
+            json: async () => ({ ok: true, signedOutUrl: "/\\evil.example.com" }),
+          };
+        }
+        return { ok: false, status: 404, json: async () => ({}) };
+      })
+    );
+
+    const { wrapper } = mountProfile({ placement: "group" });
+    await flushPromises();
+    expect(await wrapper.vm.clearEdgeSession()).toBeNull();
+    wrapper.unmount();
+  });
 });

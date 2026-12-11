@@ -137,7 +137,12 @@
           }
         })
         .fail(function () {
-          if (savedPageId && $pageSelect.find("option[value='" + savedPageId + "']").length === 0) {
+          var hasSavedOption =
+            savedPageId &&
+            $pageSelect.find("option").filter(function () {
+              return this.value === savedPageId;
+            }).length > 0;
+          if (savedPageId && !hasSavedOption) {
             $pageSelect.append(
               $("<option></option>").val(savedPageId).text("Page ID: " + savedPageId)
             );

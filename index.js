@@ -7,6 +7,8 @@ const {
 } = require("./lib/expressInterceptor");
 const {
   attachDashboardIoProtection,
+  pruneSocketUserCache,
+  enforceRequireSecureAccessOnSockets,
   createDashboardPluginHooks,
 } = require("./lib/dashboardRbac");
 const {
@@ -18,9 +20,28 @@ const { installStatusEndpoint } = require("./lib/statusEndpoint");
 
 module.exports = function (RED) {
   const socketUserCache = new Map();
-  const manager = createConnectionManager({ RED });
-  setActiveConfigProvider(manager.getActiveConfig);
   let uninstallStatusEndpoint = () => {};
+
+  const dashboardDeps = {
+    RED,
+    getPluginConfig: () => manager.getActiveConfig(),
+    socketUserCache,
+    verifyWorkerHeaders,
+    isLocalEscapeHatchActive,
+    logger: RED?.log,
+  };
+
+  const manager = createConnectionManager({
+    RED,
+    onRequireSecureAccessEnabled: () => {
+      enforceRequireSecureAccessOnSockets(
+        RED,
+        manager.getActiveConfig,
+        dashboardDeps
+      );
+    },
+  });
+  setActiveConfigProvider(manager.getActiveConfig);
 
   const mountStatusEndpoint = () => {
     uninstallStatusEndpoint = installStatusEndpoint(RED, {
@@ -29,19 +50,30 @@ module.exports = function (RED) {
     });
   };
 
-  const dashboardDeps = {
-    RED,
-    getPluginConfig: manager.getActiveConfig,
-    socketUserCache,
-    verifyWorkerHeaders,
-    isLocalEscapeHatchActive,
-    logger: RED?.log,
+  const onFlowsStarted = () => {
+    pruneSocketUserCache(RED, socketUserCache);
+    attachDashboardIoProtection(RED, manager.getActiveConfig, dashboardDeps);
+    manager.handleFlowsStarted();
   };
+
+  let shutdownCleanedUp = false;
+  const handleProcessShutdown = () => {
+    if (shutdownCleanedUp) return;
+    shutdownCleanedUp = true;
+    socketUserCache.clear();
+    uninstallStatusEndpoint();
+    manager.stop();
+  };
+
+  RED.server?.once?.("close", handleProcessShutdown);
+  process.once("exit", handleProcessShutdown);
 
   // 1. Register Primary Node-RED Runtime Plugin
   RED.plugins.registerPlugin("nr-connect", {
     type: "nr-connect",
     onadd: function () {
+      shutdownCleanedUp = false;
+      setActiveConfigProvider(manager.getActiveConfig);
       RED.log?.info?.("[NR Connect] Runtime plugin initialized");
       installExpressInterceptor(RED, manager.getActiveConfig);
       mountStatusEndpoint();
@@ -49,9 +81,12 @@ module.exports = function (RED) {
       manager.init();
     },
     onremove: function () {
-      socketUserCache.clear();
-      uninstallStatusEndpoint();
-      manager.stop();
+      RED.events?.off?.("flows:started", onFlowsStarted);
+      RED.events?.removeListener?.("flows:started", onFlowsStarted);
+      RED.server?.removeListener?.("close", handleProcessShutdown);
+      process.removeListener?.("exit", handleProcessShutdown);
+      setActiveConfigProvider(null);
+      handleProcessShutdown();
     },
   });
 
@@ -62,10 +97,7 @@ module.exports = function (RED) {
   });
 
   // 3. Attach Dashboard Socket.IO Protection, Auto-Discover Dashboard Pages & Sync on Deploy
-  RED.events?.on?.("flows:started", () => {
-    attachDashboardIoProtection(RED, manager.getActiveConfig, dashboardDeps);
-    manager.handleFlowsStarted();
-  });
+  RED.events?.on?.("flows:started", onFlowsStarted);
 
   // 4. Install Express Interceptor & Status Endpoint immediately if httpNode/server is already active
   installExpressInterceptor(RED, manager.getActiveConfig);

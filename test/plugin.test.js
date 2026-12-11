@@ -34,13 +34,19 @@ const {
   registerAdminRoutes,
 } = require("../lib/connectionManager");
 
-function signHeaders(sharedSecret, user, allowedPages, timestamp = Date.now()) {
+function signHeaders(
+  sharedSecret,
+  user,
+  allowedPages,
+  timestamp = Date.now(),
+  { tunnelId = "tun_test", method = "GET", pathname = "/" } = {}
+) {
   const ts = String(timestamp);
   const userJson = JSON.stringify(user);
   const pagesJson = JSON.stringify(allowedPages);
   const signature = crypto
     .createHmac("sha256", sharedSecret)
-    .update(`${ts}.${userJson}.${pagesJson}`)
+    .update(`${ts}.${tunnelId}.${method.toUpperCase()}.${pathname}.${userJson}.${pagesJson}`)
     .digest("hex");
 
   return {
@@ -72,26 +78,78 @@ test("tokenCodec: encode and decode nrc_ composite token roundtrip", () => {
   assert.throws(() => decodeCompositeToken("bad_prefix_123"), /expected 'nrc_' prefix/);
 });
 
-test("verifyWorkerHeaders: validates HMAC-SHA256 and enforces 2-minute replay window", () => {
+test("verifyWorkerHeaders: validates HMAC-SHA256, binds tunnelId+method+path, rejects legacy V1, and enforces 2-minute replay window", () => {
   const secret = "super_secret_hmac_key_64_bytes";
   const now = 1_700_000_000_000;
   const user = { userId: "uid_1", email: "operator@example.com", role: "operator" };
   const allowedPages = ["page_1", "page_2"];
+  const cfg = { sharedSecret: secret, tunnelId: "tun_test" };
 
-  const validHeaders = signHeaders(secret, user, allowedPages, now);
-  const verified = verifyWorkerHeaders({ headers: validHeaders }, secret, now + 30_000);
+  const validHeaders = signHeaders(secret, user, allowedPages, now, {
+    tunnelId: "tun_test",
+    method: "GET",
+    pathname: "/dashboard",
+  });
+  const verified = verifyWorkerHeaders(
+    { method: "GET", originalUrl: "/dashboard", headers: validHeaders },
+    cfg,
+    now + 30_000
+  );
   assert.deepEqual(verified, { user, allowedPages });
+
+  // Legacy V1 signature (without tunnelId+method+path) must fail closed
+  const v1OnlyHeaders = {
+    "x-nr-connect-timestamp": String(now),
+    "x-nr-connect-user": JSON.stringify(user),
+    "x-nr-connect-allowed-pages": JSON.stringify(allowedPages),
+    "x-nr-connect-signature": crypto
+      .createHmac("sha256", secret)
+      .update(`${now}.${JSON.stringify(user)}.${JSON.stringify(allowedPages)}`)
+      .digest("hex"),
+  };
+  assert.equal(
+    verifyWorkerHeaders({ method: "GET", originalUrl: "/dashboard", headers: v1OnlyHeaders }, cfg, now),
+    null
+  );
+
+  // Mismatched method, path, or tunnelId must fail
+  assert.equal(
+    verifyWorkerHeaders({ method: "POST", originalUrl: "/dashboard", headers: validHeaders }, cfg, now),
+    null
+  );
+  assert.equal(
+    verifyWorkerHeaders({ method: "GET", originalUrl: "/flows", headers: validHeaders }, cfg, now),
+    null
+  );
+  assert.equal(
+    verifyWorkerHeaders(
+      { method: "GET", originalUrl: "/dashboard", headers: validHeaders },
+      { sharedSecret: secret, tunnelId: "tun_other" },
+      now
+    ),
+    null
+  );
 
   // Tampered user payload must fail
   const tamperedHeaders = {
     ...validHeaders,
     "x-nr-connect-user": JSON.stringify({ ...user, role: "admin" }),
   };
-  assert.equal(verifyWorkerHeaders({ headers: tamperedHeaders }, secret, now), null);
+  assert.equal(
+    verifyWorkerHeaders({ method: "GET", originalUrl: "/dashboard", headers: tamperedHeaders }, cfg, now),
+    null
+  );
 
   // Stale timestamp (> 2 minutes drift) must fail
-  const staleHeaders = signHeaders(secret, user, allowedPages, now - 125_000);
-  assert.equal(verifyWorkerHeaders({ headers: staleHeaders }, secret, now), null);
+  const staleHeaders = signHeaders(secret, user, allowedPages, now - 125_000, {
+    tunnelId: "tun_test",
+    method: "GET",
+    pathname: "/dashboard",
+  });
+  assert.equal(
+    verifyWorkerHeaders({ method: "GET", originalUrl: "/dashboard", headers: staleHeaders }, cfg, now),
+    null
+  );
 });
 
 test("filterDashboardSetupPayload: filters pages, groups, and widgets while respecting wildcard", () => {
@@ -141,6 +199,7 @@ test("createNrConnectMiddleware: filters /dashboard/_setup response and enforces
   try {
     let requireSecureAccess = false;
     const middleware = createNrConnectMiddleware(() => ({
+      tunnelId: "tun_test",
       sharedSecret: secret,
       requireSecureAccess,
       userDir: tmpDir,
@@ -148,8 +207,12 @@ test("createNrConnectMiddleware: filters /dashboard/_setup response and enforces
 
     // 1. Middleware filters /dashboard/_setup response
     const user = { userId: "u_op", email: "op@example.com", role: "viewer" };
-    const headers = signHeaders(secret, user, ["p_1"]);
-    const req = { path: "/dashboard/_setup", originalUrl: "/dashboard/_setup", headers };
+    const headers = signHeaders(secret, user, ["p_1"], Date.now(), {
+      tunnelId: "tun_test",
+      method: "GET",
+      pathname: "/dashboard/_setup",
+    });
+    const req = { method: "GET", path: "/dashboard/_setup", originalUrl: "/dashboard/_setup", headers };
 
     let sentBody = null;
     const res = {
@@ -259,6 +322,7 @@ test("installAdminInterceptor: enforces LAN lockdown on RED.httpAdmin and priori
     };
 
     installAdminInterceptor(mockRED, () => ({
+      tunnelId: "tun_test",
       sharedSecret: secret,
       requireSecureAccess: true,
       userDir: tmpDir,
@@ -309,7 +373,13 @@ test("installAdminInterceptor: enforces LAN lockdown on RED.httpAdmin and priori
     // 3. HMAC-signed request from Worker is allowed and populates req.nrConnectUser
     const user = { userId: "u_admin", email: "owner@example.com", role: "admin" };
     const signedReq = {
-      headers: signHeaders(secret, user, ["*"]),
+      method: "GET",
+      originalUrl: "/flows",
+      headers: signHeaders(secret, user, ["*"], Date.now(), {
+        tunnelId: "tun_test",
+        method: "GET",
+        pathname: "/flows",
+      }),
       socket: { remoteAddress: "192.168.1.50" },
     };
     let signedNext = false;
@@ -337,6 +407,7 @@ test("installUpgradeInterceptor: blocks unsigned non-loopback WebSocket upgrades
     const mockRED = { server };
 
     installUpgradeInterceptor(mockRED, () => ({
+      tunnelId: "tun_test",
       sharedSecret: secret,
       requireSecureAccess: true,
       userDir: tmpDir,
@@ -379,7 +450,13 @@ test("installUpgradeInterceptor: blocks unsigned non-loopback WebSocket upgrades
     // 3. HMAC-signed upgrade remains open and attaches req.nrConnectUser
     const user = { userId: "u_op", email: "op@example.com", role: "operator" };
     const signedReq = {
-      headers: signHeaders(secret, user, ["p_1"]),
+      method: "GET",
+      originalUrl: "/dashboard/socket.io/",
+      headers: signHeaders(secret, user, ["p_1"], Date.now(), {
+        tunnelId: "tun_test",
+        method: "GET",
+        pathname: "/dashboard/socket.io/",
+      }),
       socket: { remoteAddress: "10.0.0.42" },
     };
     let signedDestroyed = false;
@@ -559,8 +636,9 @@ test("connectionManager & admin routes: status payload never leaks secrets, rout
   const h = createManagerHarness();
   try {
     assert.equal(h.routePermissions.get("GET /nr-connect/status"), "flows.read");
-    assert.equal(h.routePermissions.get("POST /nr-connect/connect"), "flows.write");
-    assert.equal(h.routePermissions.get("POST /nr-connect/disconnect"), "flows.write");
+    assert.equal(h.routePermissions.get("POST /nr-connect/connect"), "settings.write");
+    assert.equal(h.routePermissions.get("POST /nr-connect/disconnect"), "settings.write");
+    assert.equal(h.routePermissions.get("POST /nr-connect/update-connector"), "settings.write");
     assert.equal(h.routePermissions.get("POST /nr-connect/check-in"), "flows.write");
 
     await h.manager.init();
@@ -1050,7 +1128,9 @@ test("pushAgent & expressInterceptor: serves _fcm/config, SW fallback, and relay
   const signedHeaders = signHeaders(
     secret,
     { userId: "uid_op", email: "op@example.com", role: "operator" },
-    ["page_1"]
+    ["page_1"],
+    Date.now(),
+    { tunnelId: "inst_push01", method: "POST", pathname: "/dashboard/_fcm/register" }
   );
   const streamReq = new PassThrough();
   streamReq.method = "POST";
@@ -1713,40 +1793,92 @@ test("expressInterceptor: fails closed on invalid worker signatures (even on loo
 
   try {
     const middleware = createNrConnectMiddleware(
-      () => ({ sharedSecret: secret, requireSecureAccess: false, userDir: tmpDir }),
+      () => ({ tunnelId: "tun_test", sharedSecret: secret, requireSecureAccess: false, userDir: tmpDir }),
       { warn() {} },
       { RED: fakeRED }
     );
 
     // 1. Invalid signature on loopback 127.0.0.1 must STILL return 403 (fail closed)
-    const badHeaders = signHeaders("wrong_secret", { userId: "u1", email: "op@example.com", role: "operator" }, ["*"]);
+    const badHeaders = signHeaders(
+      "wrong_secret",
+      { userId: "u1", email: "op@example.com", role: "operator" },
+      ["*"],
+      Date.now(),
+      { tunnelId: "tun_test", method: "GET", pathname: "/dashboard" }
+    );
     assert.equal(hasWorkerHeaders({ headers: badHeaders }), true);
     let badStatus = 0;
     let badNext = false;
     middleware(
-      { path: "/dashboard", headers: badHeaders, socket: { remoteAddress: "127.0.0.1" } },
+      { method: "GET", path: "/dashboard", originalUrl: "/dashboard", headers: badHeaders, socket: { remoteAddress: "127.0.0.1" } },
       { status(c) { badStatus = c; return { json() {} }; } },
       () => { badNext = true; }
     );
     assert.equal(badNext, false);
     assert.equal(badStatus, 403);
 
-    // 2. Restricted operator cannot inspect _debug/datastore for widget on forbidden page
-    const opHeaders = signHeaders(secret, { userId: "u1", email: "op@example.com", role: "operator" }, ["p_overview"]);
+    // 2. Restricted operator cannot inspect _debug/datastore for widget on forbidden page (including uppercase bypass)
+    const opHeaders = signHeaders(
+      secret,
+      { userId: "u1", email: "op@example.com", role: "operator" },
+      ["p_overview"],
+      Date.now(),
+      { tunnelId: "tun_test", method: "GET", pathname: "/dashboard/_debug/datastore/w_secret" }
+    );
     let dbgDeniedStatus = 0;
     let dbgDeniedNext = false;
     middleware(
-      { path: "/dashboard/_debug/datastore/w_secret", headers: opHeaders, socket: { remoteAddress: "127.0.0.1" } },
+      {
+        method: "GET",
+        path: "/dashboard/_debug/datastore/w_secret",
+        originalUrl: "/dashboard/_debug/datastore/w_secret",
+        headers: opHeaders,
+        socket: { remoteAddress: "127.0.0.1" },
+      },
       { status(c) { dbgDeniedStatus = c; return { json() {} }; } },
       () => { dbgDeniedNext = true; }
     );
     assert.equal(dbgDeniedNext, false);
     assert.equal(dbgDeniedStatus, 403);
 
+    const upperDebugHeaders = signHeaders(
+      secret,
+      { userId: "u1", email: "op@example.com", role: "operator" },
+      ["p_overview"],
+      Date.now(),
+      { tunnelId: "tun_test", method: "GET", pathname: "/dashboard/_DEBUG/StateStore/w_secret" }
+    );
+    let upperDbgStatus = 0;
+    middleware(
+      {
+        method: "GET",
+        path: "/dashboard/_DEBUG/StateStore/w_secret",
+        originalUrl: "/dashboard/_DEBUG/StateStore/w_secret",
+        headers: upperDebugHeaders,
+        socket: { remoteAddress: "127.0.0.1" },
+      },
+      { status(c) { upperDbgStatus = c; return { json() {} }; } },
+      () => { throw new Error("uppercase _DEBUG bypass must be blocked"); }
+    );
+    assert.equal(upperDbgStatus, 403);
+
     // 3. Restricted operator CAN inspect _debug/datastore for widget on permitted page
+    const okDbgHeaders = signHeaders(
+      secret,
+      { userId: "u1", email: "op@example.com", role: "operator" },
+      ["p_overview"],
+      Date.now(),
+      { tunnelId: "tun_test", method: "GET", pathname: "/dashboard/_debug/statestore/w_ok" }
+    );
     let dbgAllowedNext = false;
     middleware(
-      { path: "/dashboard/_debug/statestore/w_ok", headers: opHeaders, socket: { remoteAddress: "127.0.0.1" } },
+      {
+        method: "GET",
+        path: "/dashboard/_debug/statestore/w_ok",
+        originalUrl: "/dashboard/_debug/statestore/w_ok",
+        headers: okDbgHeaders,
+        socket: { remoteAddress: "127.0.0.1" },
+      },
       { status() { throw new Error("unexpected status"); } },
       () => { dbgAllowedNext = true; }
     );
@@ -1780,6 +1912,7 @@ test("Dashboard 2.0 integration: enforces page access on Socket.IO ui-config, li
   const socketUserCache = new Map();
 
   const pluginConfig = {
+    tunnelId: "tun_d2_test",
     sharedSecret: secret,
     requireSecureAccess: true,
     userDir: tmpDir,
@@ -1863,15 +1996,17 @@ test("Dashboard 2.0 integration: enforces page access on Socket.IO ui-config, li
       });
   }
 
-  async function connectPollingClient(baseUrl, headers) {
-    const openRes = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling`, { headers });
+  async function connectPollingClient(baseUrl, signFn) {
+    const openRes = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling`, {
+      headers: signFn("GET", "/dashboard/socket.io/"),
+    });
     assert.equal(openRes.status, 200);
     const openText = await openRes.text();
     const sid = JSON.parse(openText.slice(1)).sid;
 
     const postRes = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`, {
       method: "POST",
-      headers,
+      headers: signFn("POST", "/dashboard/socket.io/"),
       body: "40",
     });
     assert.equal(postRes.status, 200);
@@ -1880,7 +2015,9 @@ test("Dashboard 2.0 integration: enforces page access on Socket.IO ui-config, li
     let socketId = null;
     const deadline = Date.now() + 2000;
     while (Date.now() < deadline) {
-      const pollRes = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`, { headers });
+      const pollRes = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`, {
+        headers: signFn("GET", "/dashboard/socket.io/"),
+      });
       const txt = await pollRes.text();
       const parsed = parseEngineIoPayload(txt);
       for (const p of parsed) {
@@ -1902,14 +2039,14 @@ test("Dashboard 2.0 integration: enforces page access on Socket.IO ui-config, li
         const packet = `42${JSON.stringify([event, ...args])}`;
         await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`, {
           method: "POST",
-          headers,
+          headers: signFn("POST", "/dashboard/socket.io/"),
           body: packet,
         });
       },
       async drain(serverSocket) {
         serverSocket?.emit?.("test:flush");
         const r = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`, {
-          headers,
+          headers: signFn("GET", "/dashboard/socket.io/"),
         });
         const txt = await r.text();
         return parseEngineIoPayload(txt).filter((p) => p.type === "event" && p.event !== "test:flush");
@@ -1962,8 +2099,15 @@ test("Dashboard 2.0 integration: enforces page access on Socket.IO ui-config, li
     const baseUrl = `http://127.0.0.1:${port}`;
 
     // 1. Restricted operator connects -> receives ONLY p_overview, g_overview, w_txt_overview, w_btn_overview, w_notify_site
-    const opHeaders = signHeaders(secret, { userId: "u_op", email: "op@example.com", role: "operator" }, ["p_overview"]);
-    const opClient = await connectPollingClient(baseUrl, opHeaders);
+    const signOp = (method, pathname) =>
+      signHeaders(
+        secret,
+        { userId: "u_op", email: "op@example.com", role: "operator" },
+        ["p_overview"],
+        Date.now(),
+        { tunnelId: "tun_d2_test", method, pathname }
+      );
+    const opClient = await connectPollingClient(baseUrl, signOp);
     const opConfigEvent = opClient.events.find((e) => e.event === "ui-config");
     assert.ok(opConfigEvent, "Operator must receive ui-config");
     const opCfg = opConfigEvent.args[1];
@@ -1972,8 +2116,15 @@ test("Dashboard 2.0 integration: enforces page access on Socket.IO ui-config, li
     assert.deepEqual(Object.keys(opCfg.widgets).sort(), ["w_btn_overview", "w_notify_site", "w_txt_overview"]);
 
     // 2. Admin connects -> receives ALL pages, groups, and widgets
-    const adminHeaders = signHeaders(secret, { userId: "u_admin", email: "admin@example.com", role: "admin" }, ["*"]);
-    const adminClient = await connectPollingClient(baseUrl, adminHeaders);
+    const signAdmin = (method, pathname) =>
+      signHeaders(
+        secret,
+        { userId: "u_admin", email: "admin@example.com", role: "admin" },
+        ["*"],
+        Date.now(),
+        { tunnelId: "tun_d2_test", method, pathname }
+      );
+    const adminClient = await connectPollingClient(baseUrl, signAdmin);
     const adminConfigEvent = adminClient.events.find((e) => e.event === "ui-config");
     assert.ok(adminConfigEvent, "Admin must receive ui-config");
     assert.deepEqual(Object.keys(adminConfigEvent.args[1].pages).sort(), ["p_diag", "p_overview"]);
@@ -2029,15 +2180,28 @@ test("Dashboard 2.0 integration: enforces page access on Socket.IO ui-config, li
     assert.deepEqual(Object.keys(opReconfig.args[1].pages), ["p_overview"]);
 
     // 7. Invalid/forged worker signature on Socket.IO is rejected fail-closed even from loopback
-    const badHeaders = signHeaders("wrong_secret", { userId: "u_op", email: "op@example.com", role: "operator" }, ["*"]);
-    const badRes = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling`, { headers: badHeaders });
+    const badPollHeaders = signHeaders(
+      "wrong_secret",
+      { userId: "u_op", email: "op@example.com", role: "operator" },
+      ["*"],
+      Date.now(),
+      { tunnelId: "tun_d2_test", method: "GET", pathname: "/dashboard/socket.io/" }
+    );
+    const badPostHeaders = signHeaders(
+      "wrong_secret",
+      { userId: "u_op", email: "op@example.com", role: "operator" },
+      ["*"],
+      Date.now(),
+      { tunnelId: "tun_d2_test", method: "POST", pathname: "/dashboard/socket.io/" }
+    );
+    const badRes = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling`, { headers: badPollHeaders });
     const badSid = JSON.parse((await badRes.text()).slice(1)).sid;
     await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(badSid)}`, {
       method: "POST",
-      headers: badHeaders,
+      headers: badPostHeaders,
       body: "40",
     });
-    const badPoll = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(badSid)}`, { headers: badHeaders });
+    const badPoll = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(badSid)}`, { headers: badPollHeaders });
     const badText = await badPoll.text();
     assert.match(badText, /Invalid or expired NR Connect signature/);
 
@@ -2212,6 +2376,9 @@ test("runtime logs & README: zero infrastructure disclosure", async () => {
     stubChild.stderr.emit("data", Buffer.from("INF Starting tunnel tunnelID=abc cloudflared\n"));
     stubChild.stderr.emit("data", Buffer.from("INF Registered tunnel connection connIndex=0\n"));
     stubChild.emit("error", new Error("spawn /usr/local/bin/cloudflared ENOENT"));
+    daemon.stop();
+
+    daemon.start();
     stubChild.emit("exit", 1, null);
     daemon.stop();
 

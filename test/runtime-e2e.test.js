@@ -13,13 +13,19 @@ const RED = require("node-red");
 const { encodeCompositeToken } = require("../lib/tokenCodec");
 const { resolveBinaryUrl } = require("../lib/binaryManager");
 
-function signHeaders(sharedSecret, user, allowedPages, timestamp = Date.now()) {
+function signHeaders(
+  sharedSecret,
+  user,
+  allowedPages,
+  { tunnelId = "inst_e2e_01", method = "GET", pathname = "/dashboard/socket.io/" } = {},
+  timestamp = Date.now()
+) {
   const ts = String(timestamp);
   const userJson = JSON.stringify(user);
   const pagesJson = JSON.stringify(allowedPages);
   const signature = crypto
     .createHmac("sha256", sharedSecret)
-    .update(`${ts}.${userJson}.${pagesJson}`)
+    .update(`${ts}.${tunnelId}.${method.toUpperCase()}.${pathname}.${userJson}.${pagesJson}`)
     .digest("hex");
 
   return {
@@ -43,9 +49,9 @@ function parseEngineIoPayload(rawText) {
     });
 }
 
-async function connectPollingClient(baseUrl, headers) {
+async function connectPollingClient(baseUrl, signFn) {
   const openRes = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling`, {
-    headers,
+    headers: signFn("GET", "/dashboard/socket.io/"),
   });
   assert.equal(openRes.status, 200);
   const openText = await openRes.text();
@@ -53,7 +59,7 @@ async function connectPollingClient(baseUrl, headers) {
 
   const postRes = await fetch(
     `${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`,
-    { method: "POST", headers, body: "40" }
+    { method: "POST", headers: signFn("POST", "/dashboard/socket.io/"), body: "40" }
   );
   assert.equal(postRes.status, 200);
 
@@ -63,7 +69,7 @@ async function connectPollingClient(baseUrl, headers) {
   while (Date.now() < deadline) {
     const pollRes = await fetch(
       `${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`,
-      { headers }
+      { headers: signFn("GET", "/dashboard/socket.io/") }
     );
     const txt = await pollRes.text();
     const parsed = parseEngineIoPayload(txt);
@@ -86,14 +92,14 @@ async function connectPollingClient(baseUrl, headers) {
       const packet = `42${JSON.stringify([event, ...args])}`;
       await fetch(
         `${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`,
-        { method: "POST", headers, body: packet }
+        { method: "POST", headers: signFn("POST", "/dashboard/socket.io/"), body: packet }
       );
     },
     async drain(serverSocket) {
       serverSocket?.emit?.("test:flush");
       const r = await fetch(
         `${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`,
-        { headers }
+        { headers: signFn("GET", "/dashboard/socket.io/") }
       );
       const txt = await r.text();
       return parseEngineIoPayload(txt).filter(
@@ -425,32 +431,43 @@ test("embedded Node-RED + Dashboard 2.0 E2E: active HMAC RBAC, FCM registration,
     assert.equal(portal.recorded.syncs[0].auth, `Bearer ${rawToken}`);
 
     // 2. Forged X-NR-Connect-* headers fail closed even on loopback (both httpNode & httpAdmin)
-    const forgedHeaders = signHeaders("wrong_secret", { userId: "u1", email: "x@y.com", role: "admin" }, ["*"]);
-    const forgedDash = await fetch(`${baseUrl}/dashboard`, { headers: forgedHeaders });
+    const forgedDash = await fetch(`${baseUrl}/dashboard`, {
+      headers: signHeaders("wrong_secret", { userId: "u1", email: "x@y.com", role: "admin" }, ["*"], {
+        method: "GET",
+        pathname: "/dashboard",
+      }),
+    });
     assert.equal(forgedDash.status, 403);
-    const forgedAdmin = await fetch(`${baseUrl}/nr-connect/status`, { headers: forgedHeaders });
+    const forgedAdmin = await fetch(`${baseUrl}/nr-connect/status`, {
+      headers: signHeaders("wrong_secret", { userId: "u1", email: "x@y.com", role: "admin" }, ["*"], {
+        method: "GET",
+        pathname: "/nr-connect/status",
+      }),
+    });
     assert.equal(forgedAdmin.status, 403);
 
     // 3. Operator with allowedPages=["p_overview"] cannot access _debug stores on p_diag
     const opUser = { userId: "u_op", email: "op@example.com", role: "operator" };
-    const opHeaders = signHeaders(sharedSecret, opUser, ["p_overview"]);
+    const signOp = (method, pathname) =>
+      signHeaders(sharedSecret, opUser, ["p_overview"], { method, pathname });
     const adminUser = { userId: "u_admin", email: "admin@example.com", role: "admin" };
-    const adminHeaders = signHeaders(sharedSecret, adminUser, ["*"]);
+    const signAdmin = (method, pathname) =>
+      signHeaders(sharedSecret, adminUser, ["*"], { method, pathname });
 
     const forbiddenDebug = await fetch(`${baseUrl}/dashboard/_debug/statestore/w_txt_diag`, {
-      headers: opHeaders,
+      headers: signOp("GET", "/dashboard/_debug/statestore/w_txt_diag"),
     });
     assert.equal(forbiddenDebug.status, 403);
 
     const allowedDebug = await fetch(`${baseUrl}/dashboard/_debug/statestore/w_txt_overview`, {
-      headers: opHeaders,
+      headers: signOp("GET", "/dashboard/_debug/statestore/w_txt_overview"),
     });
     assert.notEqual(allowedDebug.status, 403);
 
     // 4. Socket.IO RBAC inside real Node-RED + Dashboard 2.0 runtime
     const baseNode = RED.nodes.getNode("ui_base_e2e");
-    const opClient = await connectPollingClient(baseUrl, opHeaders);
-    const adminClient = await connectPollingClient(baseUrl, adminHeaders);
+    const opClient = await connectPollingClient(baseUrl, signOp);
+    const adminClient = await connectPollingClient(baseUrl, signAdmin);
 
     const opUiCfg = opClient.events.find((e) => e.event === "ui-config")?.args?.[1];
     assert.ok(opUiCfg);
@@ -461,18 +478,29 @@ test("embedded Node-RED + Dashboard 2.0 E2E: active HMAC RBAC, FCM registration,
     const adminUiCfg = adminClient.events.find((e) => e.event === "ui-config")?.args?.[1];
     assert.deepEqual(Object.keys(adminUiCfg.pages).sort(), ["p_diag", "p_overview"]);
 
-    // Live flow input to forbidden widget is filtered out for operator, delivered to admin
+    // Live flow input to forbidden widget is filtered out for operator, delivered to admin;
+    // outbound broadcasts must also scrub _client.user PII even for admin sockets
     const opServerSocket = baseNode.uiShared.connections[opClient.socketId];
     const adminServerSocket = baseNode.uiShared.connections[adminClient.socketId];
-    RED.nodes.getNode("w_txt_diag").receive({ payload: "SECRET_DIAG_VALUE" });
-    RED.nodes.getNode("w_txt_overview").receive({ payload: "PUBLIC_OVERVIEW_VALUE" });
+    RED.nodes.getNode("w_txt_diag").receive({
+      payload: "SECRET_DIAG_VALUE",
+      _client: { socketId: "s1", user: { email: "leak@example.com", role: "admin" } },
+    });
+    RED.nodes.getNode("w_txt_overview").receive({
+      payload: "PUBLIC_OVERVIEW_VALUE",
+      _client: { socketId: "s2", user: { email: "leak@example.com", role: "admin" } },
+    });
     await new Promise((r) => setTimeout(r, 80));
 
     const opMsgs = await opClient.drain(opServerSocket);
     const adminMsgs = await adminClient.drain(adminServerSocket);
     assert.equal(opMsgs.some((e) => e.event === "msg-input:w_txt_diag"), false);
-    assert.equal(opMsgs.some((e) => e.event === "msg-input:w_txt_overview"), true);
-    assert.equal(adminMsgs.some((e) => e.event === "msg-input:w_txt_diag"), true);
+    const opOverviewEvt = opMsgs.find((e) => e.event === "msg-input:w_txt_overview");
+    assert.ok(opOverviewEvt);
+    assert.equal(opOverviewEvt.args[0]?._client?.user, undefined);
+    const adminDiagEvt = adminMsgs.find((e) => e.event === "msg-input:w_txt_diag");
+    assert.ok(adminDiagEvt);
+    assert.equal(adminDiagEvt.args[0]?._client?.user, undefined);
 
     // Operator cannot trigger forbidden button on p_diag
     await opClient.emit("widget-action", "w_btn_diag", { payload: "restart" });
@@ -480,7 +508,9 @@ test("embedded Node-RED + Dashboard 2.0 E2E: active HMAC RBAC, FCM registration,
     assert.equal(diagTriggered, false);
 
     // 5. Push config & device registration over real Node-RED HTTP pipeline
-    const cfgRes = await fetch(`${baseUrl}/dashboard/_fcm/config`, { headers: opHeaders });
+    const cfgRes = await fetch(`${baseUrl}/dashboard/_fcm/config`, {
+      headers: signOp("GET", "/dashboard/_fcm/config"),
+    });
     assert.equal(cfgRes.status, 200);
     const cfgJson = await cfgRes.json();
     assert.equal(cfgJson.configured, true);
@@ -495,7 +525,10 @@ test("embedded Node-RED + Dashboard 2.0 E2E: active HMAC RBAC, FCM registration,
 
     const regRes = await fetch(`${baseUrl}/dashboard/_fcm/register`, {
       method: "POST",
-      headers: { ...opHeaders, "Content-Type": "application/json" },
+      headers: {
+        ...signOp("POST", "/dashboard/_fcm/register"),
+        "Content-Type": "application/json",
+      },
       body: JSON.stringify({ token: "fcm_e2e_token_123456" }),
     });
     assert.equal(regRes.status, 200);

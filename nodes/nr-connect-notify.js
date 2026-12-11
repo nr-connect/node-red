@@ -8,33 +8,36 @@ const {
 
 const STATUS_RESET_MS = 5000;
 const MAX_TTL_SECONDS = 2_419_200;
+const MAX_EMAIL_RECIPIENTS = 200;
+const MAX_EXTRA_DATA_KEYS = 50;
+const MAX_EXTRA_DATA_STR_LEN = 2000;
 
 function sanitizeExtraData(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const sanitized = {};
-  let hasKeys = false;
+  let keyCount = 0;
   for (const [key, value] of Object.entries(raw)) {
+    if (keyCount >= MAX_EXTRA_DATA_KEYS) break;
     if (value === undefined || value === null) continue;
     const safeKey = String(key).slice(0, 200);
     if (!safeKey) continue;
-    if (
-      typeof value === "string" ||
-      typeof value === "number" ||
-      typeof value === "boolean"
-    ) {
+    if (typeof value === "string") {
+      sanitized[safeKey] = value.slice(0, MAX_EXTRA_DATA_STR_LEN);
+      keyCount += 1;
+    } else if (typeof value === "number" || typeof value === "boolean") {
       if (typeof value === "number" && !Number.isFinite(value)) continue;
       sanitized[safeKey] = value;
-      hasKeys = true;
+      keyCount += 1;
     } else {
       try {
-        sanitized[safeKey] = JSON.stringify(value);
-        hasKeys = true;
+        sanitized[safeKey] = JSON.stringify(value).slice(0, MAX_EXTRA_DATA_STR_LEN);
+        keyCount += 1;
       } catch {
         // Skip unserializable values
       }
     }
   }
-  return hasKeys ? sanitized : null;
+  return keyCount > 0 ? sanitized : null;
 }
 
 function evaluatePropertyAsync(RED, value, type, node, msg) {
@@ -59,7 +62,7 @@ function parseEmailsList(raw) {
   if (Array.isArray(raw)) {
     return Array.from(
       new Set(raw.map((e) => String(e || "").trim().toLowerCase()).filter(Boolean))
-    );
+    ).slice(0, MAX_EMAIL_RECIPIENTS);
   }
   if (typeof raw === "string") {
     return Array.from(
@@ -69,7 +72,7 @@ function parseEmailsList(raw) {
           .map((e) => e.trim().toLowerCase())
           .filter(Boolean)
       )
-    );
+    ).slice(0, MAX_EMAIL_RECIPIENTS);
   }
   return [];
 }

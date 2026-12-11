@@ -125,6 +125,16 @@ function createMiniJQuery({ onAjax } = {}) {
       return new JQ(found);
     }
 
+    filter(selectorOrFn) {
+      if (typeof selectorOrFn === "function") {
+        return new JQ(this._els.filter((el, idx) => Boolean(selectorOrFn.call(el, idx, el))));
+      }
+      if (typeof selectorOrFn === "string") {
+        return new JQ(this._els.filter((el) => typeof el.matches === "function" && el.matches(selectorOrFn)));
+      }
+      return new JQ([]);
+    }
+
     on(event, handler) {
       return this._each((el) => {
         el.addEventListener(event, (evt) => handler.call(el, evt));
