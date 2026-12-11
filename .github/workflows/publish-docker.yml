@@ -177,8 +177,11 @@ jobs:
             --data-urlencode "module=${PKG_NAME}" \
             --data-urlencode "_csrf=${CSRF_TOKEN}")
 
-          echo "Flow Library response (HTTP ${HTTP_CODE}): $(cat "$RESP_BODY")"
-          if [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 400 ]; then
+          RESP_TEXT="$(cat "$RESP_BODY")"
+          echo "Flow Library response (HTTP ${HTTP_CODE}): ${RESP_TEXT}"
+          if [ "$HTTP_CODE" -eq 400 ] && grep -qi "already at latest version" "$RESP_BODY"; then
+            echo "Flow Library is already at the latest version."
+          elif [ "$HTTP_CODE" -lt 200 ] || [ "$HTTP_CODE" -ge 400 ]; then
             echo "::error::Flow Library refresh failed with HTTP ${HTTP_CODE}"
             exit 1
           fi
