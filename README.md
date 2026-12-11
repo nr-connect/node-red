@@ -170,7 +170,7 @@ When **Require secure access** (`requireSecureAccess`) is enabled in NR Connect,
 
 ## Documentation & Guides
 
-- **Homepage & Plans:** [NR Connect for Node-RED](https://app.nr-connect.com) (Free `$0`, Pro `$9/mo`, Business `$29/mo`)
+- **Homepage & Plans:** [NR Connect for Node-RED](https://app.nr-connect.com) (Free `$0`, Pro `$9/mo`, Business `$49/mo`)
 - **Quickstart Guide:** [Connect your first Node-RED instance](https://app.nr-connect.com/docs/quickstart)
 - **Dashboard 2.0 Auth & RBAC:** [Dashboard 2.0 authentication & page permissions](https://app.nr-connect.com/solutions/dashboard-2-authentication) · [Page permissions docs](https://app.nr-connect.com/docs/dashboard-permissions)
 - **Docker & Headless Setup:** [Docker, Compose, and Proxmox LXC guide](https://app.nr-connect.com/docs/docker-headless)
