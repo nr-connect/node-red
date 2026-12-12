@@ -4,8 +4,8 @@
 
 | Version | Supported |
 | :--- | :--- |
-| `1.1.x` | Yes |
-| `< 1.1.0` | No — please upgrade to the latest `@nr-connect/node-red` release |
+| `1.2.x` | Yes |
+| `< 1.2.0` | No — please upgrade to the latest `@nr-connect/node-red` release |
 
 ## Reporting a Vulnerability
 

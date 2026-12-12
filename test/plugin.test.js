@@ -2392,3 +2392,335 @@ test("runtime logs & README: zero infrastructure disclosure", async () => {
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("security regressions: fail-closed env lockdown, sync floor, token scrub, httpNode perimeter, remote non-owner guard, and viewer/onSocket RBAC", async () => {
+  // 1. Fail-closed when NR_CONNECT_REQUIRE_SECURE_ACCESS=true and pluginConfig is null
+  const prevEnvSecure = process.env.NR_CONNECT_REQUIRE_SECURE_ACCESS;
+  process.env.NR_CONNECT_REQUIRE_SECURE_ACCESS = "true";
+  try {
+    const nullNodeMw = createNrConnectMiddleware(() => null, { warn() {} });
+    let nodeStatus = null;
+    let nodeNext = false;
+    nullNodeMw(
+      { method: "GET", path: "/dashboard", headers: {}, socket: { remoteAddress: "10.0.0.5" } },
+      {
+        status(c) {
+          nodeStatus = c;
+          return { json() {} };
+        },
+      },
+      () => {
+        nodeNext = true;
+      }
+    );
+    assert.equal(nodeNext, false);
+    assert.equal(nodeStatus, 503);
+
+    const adminStack = [];
+    installAdminInterceptor({ httpAdmin: { _router: { stack: adminStack } } }, () => null);
+    let adminStatus = null;
+    let adminNext = false;
+    adminStack[0].handle(
+      { method: "GET", path: "/flows", headers: {}, socket: { remoteAddress: "10.0.0.5" } },
+      {
+        status(c) {
+          adminStatus = c;
+          return { json() {} };
+        },
+      },
+      () => {
+        adminNext = true;
+      }
+    );
+    assert.equal(adminNext, false);
+    assert.equal(adminStatus, 503);
+
+    const upgradeServer = new EventEmitter();
+    installUpgradeInterceptor({ server: upgradeServer }, () => null);
+    let destroyed = false;
+    upgradeServer.emit(
+      "upgrade",
+      { method: "GET", url: "/comms", headers: {}, socket: { remoteAddress: "10.0.0.5" } },
+      {
+        write() {},
+        destroy() {
+          destroyed = true;
+        },
+      }
+    );
+    assert.equal(destroyed, true);
+
+    const sockAuth = authenticateDashboardSocket(
+      { request: { headers: {}, socket: { remoteAddress: "10.0.0.5" } } },
+      () => null,
+      {
+        RED: {},
+        verifyWorkerHeaders,
+        isLocalEscapeHatchActive,
+      }
+    );
+    assert.equal(sockAuth.ok, false);
+  } finally {
+    if (prevEnvSecure === undefined) {
+      delete process.env.NR_CONNECT_REQUIRE_SECURE_ACCESS;
+    } else {
+      process.env.NR_CONNECT_REQUIRE_SECURE_ACCESS = prevEnvSecure;
+    }
+  }
+
+  // 2. Portal sync cannot downgrade NR_CONNECT_REQUIRE_SECURE_ACCESS=true, and process.env.NR_CONNECT_TOKEN is scrubbed
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nr-sec-reg-"));
+  const origEnvToken = process.env.NR_CONNECT_TOKEN;
+  const origEnvSecure = process.env.NR_CONNECT_REQUIRE_SECURE_ACCESS;
+  const envToken = encodeCompositeToken({
+    tunnelId: "inst_floor01",
+    cfTunnelToken: "cf_floor",
+    sharedSecret: "sec_floor",
+    apiUrl: "https://app.nr-connect.com",
+  });
+  process.env.NR_CONNECT_TOKEN = envToken;
+  process.env.NR_CONNECT_REQUIRE_SECURE_ACCESS = "true";
+
+  let mgr;
+  try {
+    mgr = createConnectionManager({
+      RED: { version: () => "4.0.9", log: {}, comms: { publish() {} }, nodes: { eachNode() {} } },
+      userDir: tmpDir,
+      ensureBinary: async () => "/tmp/mock-cloudflared",
+      spawnDaemon: () => ({ stop() {}, stopAndWait: async () => {} }),
+      syncPortal: async () => ({
+        ok: true,
+        pagesCount: 0,
+        response: {
+          ok: true,
+          requireSecureAccess: false,
+          ownerEmail: "owner@example.com",
+        },
+      }),
+    });
+    await mgr.init();
+    assert.equal(process.env.NR_CONNECT_TOKEN, undefined);
+    assert.equal(mgr.getStatus().managedByEnv, true);
+    assert.equal(mgr.getStatus().requireSecureAccess, true);
+    assert.equal(mgr.getActiveConfig().requireSecureAccess, true);
+    assert.equal(mgr.getActiveConfig().ownerEmail, "owner@example.com");
+  } finally {
+    mgr?.stop();
+    if (origEnvToken === undefined) delete process.env.NR_CONNECT_TOKEN;
+    else process.env.NR_CONNECT_TOKEN = origEnvToken;
+    if (origEnvSecure === undefined) delete process.env.NR_CONNECT_REQUIRE_SECURE_ACCESS;
+    else process.env.NR_CONNECT_REQUIRE_SECURE_ACCESS = origEnvSecure;
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+
+  // 3. httpNode enforces role perimeter (/dashboard/%61pi blocked for operator; /projects & /dashboard blocked for webhook)
+  const secret = "httpnode_perimeter_secret";
+  const nodeMw = createNrConnectMiddleware(() => ({
+    tunnelId: "tun_node_perm",
+    sharedSecret: secret,
+    requireSecureAccess: true,
+  }));
+
+  const runNodeReq = (method, pathname, user, pages) => {
+    let statusCode = 200;
+    let nextCalled = false;
+    nodeMw(
+      {
+        method,
+        originalUrl: pathname,
+        headers: signHeaders(secret, user, pages, Date.now(), {
+          tunnelId: "tun_node_perm",
+          method,
+          pathname,
+        }),
+        socket: { remoteAddress: "127.0.0.1" },
+      },
+      {
+        status(code) {
+          statusCode = code;
+          return { json() {} };
+        },
+      },
+      () => {
+        nextCalled = true;
+      }
+    );
+    return { statusCode, nextCalled };
+  };
+
+  assert.equal(
+    runNodeReq(
+      "PATCH",
+      "/dashboard/%61pi/v1/ui_base/flows",
+      { userId: "u_op", email: "op@example.com", role: "operator" },
+      ["p1"]
+    ).statusCode,
+    403
+  );
+  assert.equal(
+    runNodeReq(
+      "GET",
+      "/projects",
+      { userId: "u_op", email: "op@example.com", role: "operator" },
+      ["p1"]
+    ).statusCode,
+    403
+  );
+  assert.equal(
+    runNodeReq(
+      "GET",
+      "/projects/my-proj/files",
+      { userId: "webhook", email: "webhook@system", role: "webhook" },
+      []
+    ).statusCode,
+    403
+  );
+  assert.equal(
+    runNodeReq(
+      "GET",
+      "/dashboard",
+      { userId: "webhook", email: "webhook@system", role: "webhook" },
+      []
+    ).statusCode,
+    403
+  );
+  assert.equal(
+    runNodeReq(
+      "POST",
+      "/webhook/sensor",
+      { userId: "webhook", email: "webhook@system", role: "webhook" },
+      []
+    ).nextCalled,
+    true
+  );
+
+  // 4. Remote non-owner (shared_admin) blocked on /nr-connect/connect and /nr-connect/disconnect
+  const adminRoutes = { post: new Map(), get: new Map() };
+  registerAdminRoutes(
+    {
+      httpAdmin: {
+        get(p, _a, fn) {
+          adminRoutes.get.set(p, fn);
+        },
+        post(p, _a, fn) {
+          adminRoutes.post.set(p, fn);
+        },
+      },
+    },
+    {
+      getActiveConfig: () => ({ ownerEmail: "owner@example.com" }),
+      getStatus: () => ({}),
+      getDiagnostics: () => ({}),
+      connect: async () => ({ status: 200, body: {} }),
+      disconnect: () => ({ status: 200, body: {} }),
+    }
+  );
+  const remoteConnectRes = invokeMockRes();
+  await adminRoutes.post.get("/nr-connect/connect")(
+    { nrConnectUser: { email: "shared-admin@example.com", role: "admin" }, body: { code: "nrc_x" } },
+    remoteConnectRes.res
+  );
+  assert.equal(remoteConnectRes.out.statusCode, 403);
+
+  const remoteDiscRes = invokeMockRes();
+  adminRoutes.post.get("/nr-connect/disconnect")(
+    { nrConnectUser: { email: "shared-admin@example.com", role: "admin" } },
+    remoteDiscRes.res
+  );
+  assert.equal(remoteDiscRes.out.statusCode, 403);
+
+  // 5. Viewer read-only and empty-allowedPages Socket.IO packet guard
+  const mockRedForWidgets = {
+    nodes: {
+      getNode(id) {
+        if (id === "w1") return { id: "w1", page: "p1" };
+        if (id === "w2") return { id: "w2", page: "p2" };
+        return null;
+      },
+    },
+  };
+  const packetHandlers = [];
+  const viewerSocket = {
+    id: "sock_viewer",
+    request: {
+      method: "GET",
+      originalUrl: "/dashboard/socket.io/",
+      headers: signHeaders(
+        secret,
+        { userId: "u_v", email: "viewer@example.com", role: "viewer" },
+        ["p1"],
+        Date.now(),
+        { tunnelId: "tun_node_perm", method: "GET", pathname: "/dashboard/socket.io/" }
+      ),
+      socket: { remoteAddress: "127.0.0.1" },
+    },
+    use(fn) {
+      packetHandlers.push(fn);
+    },
+    emit() {},
+  };
+  const vAuth = authenticateDashboardSocket(
+    viewerSocket,
+    () => ({ tunnelId: "tun_node_perm", sharedSecret: secret }),
+    { RED: mockRedForWidgets, verifyWorkerHeaders, isLocalEscapeHatchActive }
+  );
+  assert.equal(vAuth.ok, true);
+  assert.equal(packetHandlers.length, 1);
+
+  let viewerErr = null;
+  packetHandlers[0](["widget-action", "w1", { payload: 1 }], (err) => {
+    viewerErr = err || null;
+  });
+  assert.match(viewerErr?.message || "", /read-only/i);
+
+  let loadErr = "unset";
+  packetHandlers[0](["widget-load", "w1"], (err) => {
+    loadErr = err || null;
+  });
+  assert.equal(loadErr, null);
+
+  let forbiddenLoadErr = null;
+  packetHandlers[0](["widget-load", "w2"], (err) => {
+    forbiddenLoadErr = err || null;
+  });
+  assert.match(forbiddenLoadErr?.message || "", /restricted/i);
+
+  // Empty allowedPages operator blocked on ui-event / custom widget events
+  const emptyOpPackets = [];
+  const emptyOpSocket = {
+    id: "sock_empty_op",
+    request: {
+      method: "GET",
+      originalUrl: "/dashboard/socket.io/",
+      headers: signHeaders(
+        secret,
+        { userId: "u_op0", email: "op0@example.com", role: "operator" },
+        [],
+        Date.now(),
+        { tunnelId: "tun_node_perm", method: "GET", pathname: "/dashboard/socket.io/" }
+      ),
+      socket: { remoteAddress: "127.0.0.1" },
+    },
+    use(fn) {
+      emptyOpPackets.push(fn);
+    },
+    emit() {},
+  };
+  authenticateDashboardSocket(
+    emptyOpSocket,
+    () => ({ tunnelId: "tun_node_perm", sharedSecret: secret }),
+    { RED: mockRedForWidgets, verifyWorkerHeaders, isLocalEscapeHatchActive }
+  );
+  let uiEventErr = null;
+  emptyOpPackets[0](["ui-event", "evt_1", { payload: 1 }], (err) => {
+    uiEventErr = err || null;
+  });
+  assert.match(uiEventErr?.message || "", /No permitted dashboard pages/i);
+
+  const hooks = createDashboardPluginHooks({
+    RED: mockRedForWidgets,
+    getPluginConfig: () => ({}),
+    socketUserCache: new Map(),
+  });
+  assert.equal(hooks.onAction(viewerSocket, "w1", { payload: 1 }), null);
+});

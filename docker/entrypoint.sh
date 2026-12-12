@@ -12,8 +12,12 @@ fi
 
 if [ "${NR_CONNECT_INSTALL_DASHBOARD:-}" = "true" ] && [ ! -d "${USER_DIR}/node_modules/@flowfuse/node-red-dashboard" ] && [ ! -d "/usr/src/node-red/node_modules/@flowfuse/node-red-dashboard" ]; then
   DASHBOARD_VER="${NR_CONNECT_DASHBOARD_VERSION:-^1.36.1}"
+  if ! printf '%s' "${DASHBOARD_VER}" | grep -Eq '^[~^]?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+    echo "[NR Connect] Invalid NR_CONNECT_DASHBOARD_VERSION: ${DASHBOARD_VER}" >&2
+    exit 1
+  fi
   echo "[NR Connect] Installing @flowfuse/node-red-dashboard@${DASHBOARD_VER} into ${USER_DIR}..."
-  npm --prefix "${USER_DIR}" install --omit=dev --no-audit --no-fund "@flowfuse/node-red-dashboard@${DASHBOARD_VER}"
+  npm --prefix "${USER_DIR}" install --omit=dev --ignore-scripts --no-audit --no-fund "@flowfuse/node-red-dashboard@${DASHBOARD_VER}"
 fi
 
 if [ "${NR_CONNECT_STARTER_FLOW:-}" = "true" ] && [ -f "${STARTER_FLOW}" ]; then
