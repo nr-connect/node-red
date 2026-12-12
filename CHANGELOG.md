@@ -5,6 +5,14 @@ All notable changes to `@nr-connect/node-red` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.1] - 2026-12-12
+
+### Security
+- Passed Cloudflare tunnel tokens via the `TUNNEL_TOKEN` environment variable instead of CLI arguments.
+- Enforced strict canonical HMAC V2 signature verification on `X-NR-Connect-Signature`, removed legacy `x-nr-connect-signature-v2` header aliasing, and enforced `admin` role checks on Node-RED admin routes and `/comms` WebSocket upgrades.
+- Required HTTPS for portal `apiUrl` (except local development loopback) and restricted connector downloads to allowlisted GitHub Releases URLs.
+- Failed closed on Cloudflare-proxied origin requests when signature verification fails or lockdown is disabled, and hardened Docker container defaults and entrypoint handling.
+
 ## [1.2.0] - 2026-12-10
 
 ### Added
