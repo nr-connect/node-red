@@ -1,0 +1,64 @@
+{
+  "label": {
+    "name": "Name",
+    "title": "Title",
+    "body": "Body",
+    "recipients": "Recipients",
+    "emails": "Emails",
+    "pageScope": "Page Scope",
+    "clickUrl": "Click URL",
+    "replaceTag": "Replace Tag",
+    "urgency": "Urgency",
+    "requireInteraction": "Require user click/dismissal"
+  },
+  "placeholder": {
+    "name": "Name",
+    "title": "Node-RED Alert (or msg.topic)",
+    "body": "Notification message",
+    "emails": "alice@example.com, bob@example.com",
+    "clickUrl": "/dashboard/hvac (defaults to Page Scope)",
+    "replaceTag": "e.g. hvac-alarm (optional)"
+  },
+  "hint": {
+    "emails": "Separate multiple addresses with commas or semicolons.",
+    "pageDefault": "Optional: restricts delivery to users who can view this page and opens it on click.",
+    "pageNoPages": "No Dashboard 2.0 pages synced yet. Deploy a Dashboard 2.0 page to scope alerts by page.",
+    "pageOffline": "Could not load Dashboard 2.0 pages (NR Connect may be offline).",
+    "clickUrl": "Dashboard path to open when the notification is clicked.",
+    "replaceTag": "New alerts with the same tag replace older unread alerts instead of stacking.",
+    "requireInteraction": "Keeps the notification on screen until dismissed (where supported by the browser/OS)."
+  },
+  "target": {
+    "all": "All instance members",
+    "admins": "Admins & owner only",
+    "emails": "Specific emails"
+  },
+  "urgency": {
+    "normal": "Normal (default)",
+    "high": "High (deliver immediately)",
+    "low": "Low (battery-friendly)",
+    "veryLow": "Very Low (background only)"
+  },
+  "page": {
+    "any": "Any page (no page restriction)",
+    "untitled": "Untitled Page",
+    "idFallback": "Page ID: __id__"
+  },
+  "advanced": {
+    "toggle": "Advanced options"
+  },
+  "status": {
+    "notConnected": "not connected",
+    "ready": "ready",
+    "sending": "sending...",
+    "noRecipients": "no recipient emails",
+    "sentOne": "sent (1 device)",
+    "sentMany": "sent (__count__ devices)",
+    "noActiveDevices": "0 active devices",
+    "sendFailed": "send failed"
+  },
+  "errors": {
+    "notConnected": "NR Connect is not connected to the portal",
+    "emptyBody": "Notification body cannot be empty"
+  }
+}

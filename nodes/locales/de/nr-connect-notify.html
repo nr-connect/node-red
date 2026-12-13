@@ -1,0 +1,24 @@
+<script type="text/html" data-help-name="nr-connect-notify">
+  <p>Sendet eine Browser-Push-Mitteilung über NR Connect an abonnierte Dashboard 2.0-Benutzer.</p>
+  <h3>Details</h3>
+  <p>Verwendet die aktive NR Connect-Verbindung aus den Laufzeiteinstellungen – in <code>flows.json</code> werden keine Zugangsdaten gespeichert. Benutzer müssen Push-Mitteilungen über das Widget <b>nrc profile</b> aktivieren, um Alarme zu erhalten.</p>
+  <p><b>Empfänger</b> und <b>Seitenbereich</b> gelten gemeinsam: Ein Benutzer muss der gewählten Empfängergruppe angehören <i>und</i> berechtigt sein, die gewählte Dashboard 2.0-Seite zu sehen (sofern festgelegt). Ein Klick auf die Mitteilung öffnet die <b>Klick-URL</b> oder den gewählten <b>Seitenbereich</b>.</p>
+  <h3>Eingänge</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">string | object</span></dt>
+    <dd>Standardtext der Mitteilung, wenn <b>Inhalt</b> auf <code>msg.payload</code> steht. Objekte werden als JSON serialisiert.</dd>
+    <dt class="optional">topic <span class="property-type">string</span></dt>
+    <dd>Ersatz-Titel, falls der konfigurierte <b>Titel</b> leer ist.</dd>
+    <dt class="optional">pageId <span class="property-type">string</span></dt>
+    <dd>Überschreibt den konfigurierten <b>Seitenbereich</b> für diese Nachricht.</dd>
+    <dt class="optional">recipients <span class="property-type">string | string[]</span></dt>
+    <dd>Durch Komma/Semikolon getrennte E-Mails oder ein Array. Richtet die Zustellung automatisch an diese Adressen, sofern <code>msg.notification.target</code> nicht gesetzt ist.</dd>
+    <dt class="optional">notification <span class="property-type">object</span></dt>
+    <dd>Überschreibungen pro Nachricht (höchste Priorität): <code>{ title, body, pageId, url, tag, icon, image, target, emails, recipients, requireInteraction, urgency, ttlSeconds, data }</code>.</dd>
+  </dl>
+  <h3>Ausgänge</h3>
+  <dl class="message-properties">
+    <dt>pushResult <span class="property-type">object</span></dt>
+    <dd>Zustellungsbericht vom Portal: <code>{ ok, sentCount, failedCount, removedCount, targetedUsersCount }</code>.</dd>
+  </dl>
+</script>

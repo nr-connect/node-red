@@ -1,0 +1,28 @@
+{
+  "label": {
+    "name": "Nom",
+    "placement": "Emplacement",
+    "group": "Groupe",
+    "ui": "UI",
+    "size": "Taille",
+    "showEmail": "Afficher l'e-mail",
+    "showRole": "Afficher le rôle",
+    "showSignOut": "Afficher le bouton de déconnexion",
+    "showPushToggle": "Inclure l'interrupteur de notifications push",
+    "pushLabel": "Libellé push",
+    "showPushStatus": "Afficher le texte d'aide du statut push",
+    "autoSyncPush": "Synchroniser automatiquement l'abonnement push existant"
+  },
+  "placeholder": {
+    "name": "Nom",
+    "pushLabel": "Notifications push"
+  },
+  "placement": {
+    "group": "Dans le groupe",
+    "appbar": "Barre d'application (haut droit)"
+  },
+  "errors": {
+    "missingUiBase": "Aucun ui-base Dashboard 2.0 configuré pour la barre d'application",
+    "missingGroup": "Aucun groupe Dashboard 2.0 configuré"
+  }
+}

@@ -889,4 +889,307 @@ describe("Node-RED editor HTML definitions and sidebar plugin", () => {
     def.oneditsave.call(ctxGroup);
     expect(ctxGroup.ui).toBe("");
   });
+
+  const LOCALE_DIRS = ["en-US", "de", "fr", "it", "nl"];
+
+  function readLocaleJson(relPath) {
+    return JSON.parse(
+      fs.readFileSync(path.resolve(process.cwd(), relPath), "utf8")
+    );
+  }
+
+  function resolveCatalogKey(catalog, rawKey, opts = {}) {
+    const cleanKey = rawKey.includes(":") ? rawKey.split(":").slice(1).join(":") : rawKey;
+    const parts = cleanKey.split(".");
+    let cur = catalog;
+    for (const part of parts) {
+      if (cur && typeof cur === "object" && Object.prototype.hasOwnProperty.call(cur, part)) {
+        cur = cur[part];
+      } else {
+        return rawKey;
+      }
+    }
+    if (typeof cur !== "string") return rawKey;
+    let out = cur;
+    if (opts && typeof opts === "object") {
+      for (const [k, v] of Object.entries(opts)) {
+        out = out.split(`__${k}__`).join(String(v));
+      }
+    }
+    return out;
+  }
+
+  it.each(LOCALE_DIRS)(
+    "index.html sidebar plugin localizes UI labels, status pills, relative times, and server errorCode (%s)",
+    async (localeDir) => {
+      const catalog = readLocaleJson(`locales/${localeDir}/index.json`);
+      const { scripts } = loadHtmlScripts("index.html");
+      const codeScript = scripts.find((s) => s.attrs.includes('type="text/javascript"'));
+      expect(codeScript).toBeTruthy();
+
+      let statusPayload = {
+        connected: false,
+        managedByEnv: false,
+        instanceId: null,
+        portalUrl: null,
+        name: null,
+        url: null,
+        requireSecureAccess: false,
+        connector: "not_connected",
+        checkIn: { state: "never", at: null },
+        pages: [],
+        versions: { plugin: "0.1.0", connector: null, connectorSource: null },
+        updates: null,
+      };
+
+      const { $ } = createMiniJQuery({
+        onAjax: async (opts) => {
+          if (opts.url === "nr-connect/status") return statusPayload;
+          if (opts.url === "nr-connect/connect") {
+            const parsed = JSON.parse(opts.data);
+            if (parsed.code === "bad-code") {
+              throw Object.assign(new Error("Invalid code"), {
+                responseJSON: {
+                  error: "English fallback error",
+                  errorCode: "INVALID_CODE",
+                },
+              });
+            }
+            statusPayload = {
+              connected: true,
+              managedByEnv: false,
+              instanceId: "inst_i18n",
+              portalUrl: "https://app.nr-connect.com",
+              name: "Plant Pi",
+              url: "https://plant.nr-connect.com",
+              requireSecureAccess: true,
+              connector: "connected",
+              checkIn: { state: "ok", at: new Date(Date.now() - 120_000).toISOString() },
+              pages: [{ id: "p1", name: "Overview", path: "/overview" }],
+              versions: {
+                plugin: "0.1.0",
+                connector: "2026.10.0",
+                connectorSource: "managed",
+              },
+              updates: {
+                plugin: { latest: "0.2.0", minimum: "0.1.0", available: true, required: false },
+                connector: {
+                  latest: "2026.11.0",
+                  minimum: "2026.10.0",
+                  available: true,
+                  required: false,
+                  canSelfUpdate: true,
+                  updating: false,
+                  error: "English connector fallback",
+                  errorCode: "CONNECTOR_SYSTEM_MANAGED",
+                },
+              },
+            };
+            return statusPayload;
+          }
+          throw new Error(`Unexpected ajax call: ${opts.url}`);
+        },
+      });
+
+      const tabs = new Map();
+      const plugins = new Map();
+      const RED = {
+        i18n: { lang: localeDir },
+        _: (key, opts) => {
+          if (typeof key === "string" && key.startsWith("@nr-connect/node-red/nr-connect:")) {
+            return resolveCatalogKey(catalog, key, opts);
+          }
+          return key;
+        },
+        plugins: {
+          registerPlugin(id, def) {
+            plugins.set(id, def);
+          },
+        },
+        sidebar: {
+          addTab(tab) {
+            tabs.set(tab.id, tab);
+            document.body.appendChild(tab.content[0]);
+          },
+          removeTab(id) {
+            tabs.delete(id);
+          },
+        },
+        comms: { subscribe() {}, unsubscribe() {}, on() {}, off() {} },
+        popover: { tooltip() {} },
+        notify() {
+          return { close() {} };
+        },
+      };
+
+      vm.runInNewContext(codeScript.body, {
+        RED,
+        $,
+        window,
+        document,
+        navigator,
+        Intl,
+        URL,
+        setInterval,
+        clearInterval,
+        setTimeout,
+        clearTimeout,
+      });
+
+      const plugin = plugins.get("nr-connect");
+      expect(plugin).toBeTruthy();
+      plugin.onadd();
+      await flushMicrotasks();
+
+      expect(tabs.get("nr-connect").label).toBe(catalog.sidebar.tabLabel);
+      expect(plugins.get("nr-connect-d2-auth").description).toBe(
+        catalog.sidebar.d2AuthDescription
+      );
+      const form = document.querySelector("#nrc-code-form-card form");
+      expect(form).toBeTruthy();
+      expect(form.querySelector('button[type="submit"]').textContent).toBe(
+        catalog.sidebar.connectBtn
+      );
+
+      // Trigger invalid code connect -> translates server errorCode using catalog
+      $("#nrc-code-input").val("bad-code").trigger("input");
+      form.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+      await flushMicrotasks();
+      expect(document.getElementById("nrc-code-error").textContent).toBe(
+        catalog.errors.INVALID_CODE
+      );
+
+      // Connect cleanly -> connected view translates status, buttons, versions, and connector errorCode
+      $("#nrc-code-input").val("nrc_good").trigger("input");
+      form.dispatchEvent(new window.Event("submit", { bubbles: true, cancelable: true }));
+      await flushMicrotasks();
+
+      const connectedView = document.getElementById("nrc-connected-view");
+      expect(connectedView).toBeTruthy();
+      expect(connectedView.textContent).toContain(catalog.sidebar.statusConnected);
+      expect(document.getElementById("nrc-copy-btn").textContent).toContain(
+        catalog.sidebar.copyBtn
+      );
+      expect(document.getElementById("nrc-open-btn").textContent).toContain(
+        catalog.sidebar.openBtn
+      );
+      expect(document.getElementById("nrc-qr-btn").textContent).toContain(
+        catalog.sidebar.qrBtn
+      );
+      expect(document.getElementById("nrc-versions-card").textContent).toContain(
+        catalog.sidebar.versionsHeading
+      );
+      expect(document.getElementById("nrc-versions-card").textContent).toContain(
+        catalog.errors.CONNECTOR_SYSTEM_MANAGED
+      );
+      expect(connectedView.textContent).not.toMatch(/\b(sidebar|errors)\.[a-zA-Z0-9_]+\b/);
+
+      plugin.onremove();
+    }
+  );
+
+  it.each(LOCALE_DIRS)(
+    "node editor templates and help files resolve every data-i18n key and preserve label icons (%s)",
+    async (localeDir) => {
+      for (const [htmlFile, catalogPath] of [
+        ["nodes/nr-connect-notify.html", `nodes/locales/${localeDir}/nr-connect-notify.json`],
+        ["nodes/ui-nr-connect-profile.html", `nodes/locales/${localeDir}/ui-nr-connect-profile.json`],
+      ]) {
+        const catalog = readLocaleJson(catalogPath);
+        const { scripts } = loadHtmlScripts(htmlFile);
+        const templateScript = scripts.find((s) => s.attrs.includes("data-template-name="));
+        expect(templateScript).toBeTruthy();
+
+        document.body.innerHTML = templateScript.body;
+        const i18nNodes = Array.from(document.querySelectorAll("[data-i18n]"));
+        expect(i18nNodes.length).toBeGreaterThan(0);
+
+        for (const el of i18nNodes) {
+          if (el.tagName === "LABEL" && el.querySelector("i.fa")) {
+            throw new Error(
+              `${htmlFile} places data-i18n directly on <label> with <i> icon; wrap text in <span>`
+            );
+          }
+          const rawAttr = el.getAttribute("data-i18n") || "";
+          const key = rawAttr.replace(/^\[[^\]]+\]/, "");
+          const resolved = resolveCatalogKey(catalog, key);
+          expect(resolved, `${htmlFile} (${localeDir}) missing key ${key}`).not.toBe(key);
+          expect(resolved.trim().length).toBeGreaterThan(0);
+        }
+
+        const helpHtmlPath = catalogPath.replace(/\.json$/, ".html");
+        const helpContent = fs.readFileSync(path.resolve(process.cwd(), helpHtmlPath), "utf8");
+        expect(helpContent).toContain("data-help-name=");
+        expect(helpContent).toContain("</script>");
+      }
+
+      // Exercise nr-connect-notify oneditprepare dynamic i18n text for both .done() and .fail()
+      const notifyCatalog = readLocaleJson(`nodes/locales/${localeDir}/nr-connect-notify.json`);
+      const { scripts } = loadHtmlScripts("nodes/nr-connect-notify.html");
+      const templateScript = scripts.find((s) =>
+        s.attrs.includes('data-template-name="nr-connect-notify"')
+      );
+      const codeScript = scripts.find((s) => s.attrs.includes('type="text/javascript"'));
+      document.body.innerHTML = templateScript.body;
+
+      let shouldFail = false;
+      const { $, JQ } = createMiniJQuery({
+        onAjax: async (opts) => {
+          if (opts.url === "nr-connect/status") {
+            if (shouldFail) throw new Error("offline");
+            return { pages: [] };
+          }
+          return {};
+        },
+      });
+      JQ.prototype.typedInput = function () {
+        return this;
+      };
+
+      const registered = {};
+      const RED = {
+        _: (key, opts) => {
+          if (typeof key === "string" && key.startsWith("@nr-connect/node-red/nr-connect-notify:")) {
+            return resolveCatalogKey(notifyCatalog, key, opts);
+          }
+          return key;
+        },
+        nodes: {
+          registerType(name, def) {
+            registered[name] = def;
+          },
+        },
+      };
+
+      vm.runInNewContext(codeScript.body, { RED, $, window, document });
+      const def = registered["nr-connect-notify"];
+      expect(def).toBeTruthy();
+
+      def.oneditprepare.call({
+        pageId: "",
+        _(k, o) {
+          return resolveCatalogKey(notifyCatalog, k, o);
+        },
+      });
+      await flushMicrotasks();
+      expect(document.getElementById("node-notify-page-hint").textContent).toBe(
+        notifyCatalog.hint.pageNoPages
+      );
+      expect(document.getElementById("node-input-pageId").options[0].textContent).toBe(
+        notifyCatalog.page.any
+      );
+
+      shouldFail = true;
+      def.oneditprepare.call({
+        pageId: "p_offline",
+        _(k, o) {
+          return resolveCatalogKey(notifyCatalog, k, o);
+        },
+      });
+      await flushMicrotasks();
+      expect(document.getElementById("node-notify-page-hint").textContent).toBe(
+        notifyCatalog.hint.pageOffline
+      );
+    }
+  );
 });

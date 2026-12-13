@@ -1,0 +1,43 @@
+{
+  "account": {
+    "unavailable": "Profilo non disponibile",
+    "localAccess": "Accesso locale",
+    "loadError": "Impossibile caricare i dettagli dell'account",
+    "directConnection": "Connessione diretta",
+    "triggerAria": "Account: {name}",
+    "buttons": {
+      "signOut": "Disconnetti"
+    }
+  },
+  "roles": {
+    "admin": "Admin",
+    "operator": "Operatore",
+    "viewer": "Visitatore"
+  },
+  "push": {
+    "defaultLabel": "Notifiche push",
+    "pills": {
+      "na": "N/D",
+      "blocked": "Bloccate",
+      "on": "Attive",
+      "off": "Disattive"
+    },
+    "statusOff": "Disattive — attiva per ricevere gli avvisi push",
+    "statusBlocked": "Notifiche bloccate nel browser — consenti nelle impostazioni del sito",
+    "statusSubscribed": "Iscritto agli avvisi push",
+    "statusUnsubscribed": "Disiscritto dagli avvisi push",
+    "statusHttpsRequired": "Le notifiche push richiedono HTTPS",
+    "statusUnsupported": "Notifiche push non supportate in questo browser",
+    "statusRequesting": "Richiesta autorizzazione notifiche...",
+    "statusUpdating": "Aggiornamento iscrizione push...",
+    "statusDismissed": "Richiesta di autorizzazione chiusa",
+    "statusConfigLoadFailed": "Impossibile caricare la configurazione push",
+    "statusNotConfigured": "Le notifiche push non sono configurate sul portale",
+    "statusRegisterFailed": "Impossibile registrare questo browser per le notifiche push",
+    "statusUpdateFailed": "Aggiornamento iscrizione push non riuscito",
+    "statusInitFailed": "Inizializzazione push non riuscita",
+    "statusSetupTimedOut": "Configurazione notifiche push scaduta",
+    "statusSetupFailed": "Configurazione notifiche push non riuscita",
+    "serverReturnedHttp": "Il server ha restituito HTTP {status}"
+  }
+}

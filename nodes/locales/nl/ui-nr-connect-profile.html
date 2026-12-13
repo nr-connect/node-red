@@ -1,0 +1,24 @@
+<script type="text/html" data-help-name="ui-nr-connect-profile">
+  <p>Dashboard 2.0-widget die het aangemelde NR Connect-gebruikersprofiel, de schakelaar voor browser-pushmeldingen en de uitlogactie toont.</p>
+  <h3>Plaatsingen</h3>
+  <ul>
+    <li><b>In groep</b>: Toont een compacte profielkaart binnen de geselecteerde Dashboard 2.0-groep.</li>
+    <li><b>App-balk (rechtsboven)</b>: Toont een avatarknop in de bovenbalk die op elke pagina een profielmenu opent. Vereist een zichtbare titelbalk van het dashboard.</li>
+  </ul>
+  <h3>Instellingen</h3>
+  <ul>
+    <li><b>E-mailadres / rol / uitlogknop tonen</b>: Schakel afzonderlijke profielgegevens en acties in of uit.</li>
+    <li><b>Schakelaar voor pushmeldingen opnemen</b>: Toont of verbergt de pushschakelaar, inclusief het aangepaste <b>Push-label</b> en de <b>hulptekst voor pushstatus</b>.</li>
+    <li><b>Bestaand browser-pushabonnement automatisch synchroniseren</b>: Indien ingeschakeld synchroniseren browsers met verleende toestemming hun pushregistratie automatisch bij het laden van het dashboard.</li>
+  </ul>
+  <h3>Pushmeldingen</h3>
+  <p>Wanneer aangemeld via NR Connect en push op het portaal actief is, kunnen gebruikers pushmeldingen rechtstreeks vanuit deze widget in- en uitschakelen. Uitloggen meldt de huidige browser automatisch af.</p>
+  <p>Bij lokale toegang zonder externe NR Connect-authenticatie toont de widget een neutrale status "Lokale toegang" zonder pushregelaars of uitlogknop.</p>
+  <h3>Uitvoer</h3>
+  <dl class="message-properties">
+    <dt>topic <span class="property-type">string</span></dt>
+    <dd><code>"push"</code> bij een voorgrond-pushmelding, of <code>"push_subscribed"</code> / <code>"push_unsubscribed"</code> bij schakelen.</dd>
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>Meldingspayload of abonnementsstatus (<code>{ subscribed }</code>).</dd>
+  </dl>
+</script>

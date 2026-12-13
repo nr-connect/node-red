@@ -10,6 +10,27 @@ const WIDGET_SRC = {
   component: "UINrConnectProfile",
 };
 
+const NODE_I18N_NS = "@nr-connect/node-red/ui-nr-connect-profile:";
+
+function tr(RED, key, fallback, params) {
+  const fullKey = NODE_I18N_NS + key;
+  let translated = null;
+  if (RED && typeof RED._ === "function") {
+    try {
+      translated = RED._(fullKey, params || {});
+    } catch {
+      /* fall back to English default */
+    }
+  }
+  let out = !translated || translated === fullKey || translated === key ? fallback : translated;
+  if (params && typeof params === "object") {
+    for (const [k, v] of Object.entries(params)) {
+      out = out.split(`__${k}__`).join(String(v));
+    }
+  }
+  return out;
+}
+
 module.exports = function (RED) {
   function UINrConnectProfileNode(config) {
     RED.nodes.createNode(this, config);
@@ -32,7 +53,9 @@ module.exports = function (RED) {
     if (placement === "appbar") {
       base = RED.nodes.getNode(config.ui);
       if (!base) {
-        node.error("No Dashboard 2.0 ui-base configured for app bar placement");
+        node.error(
+          tr(RED, "errors.missingUiBase", "No Dashboard 2.0 ui-base configured for app bar placement")
+        );
         return;
       }
       // Dashboard 2.0 renders UI-scoped widgets only when props.group and props.page are falsy.
@@ -40,7 +63,7 @@ module.exports = function (RED) {
     } else {
       const group = RED.nodes.getNode(config.group);
       if (!group) {
-        node.error("No Dashboard 2.0 group configured");
+        node.error(tr(RED, "errors.missingGroup", "No Dashboard 2.0 group configured"));
         return;
       }
       group.register(node, { ...baseConfig, ui: "" }, evts);

@@ -1,0 +1,24 @@
+<script type="text/html" data-help-name="ui-nr-connect-profile">
+  <p>Widget Dashboard 2.0 che mostra il profilo utente NR Connect connesso, l'interruttore per le notifiche push del browser e il pulsante di disconnessione.</p>
+  <h3>Posizionamenti</h3>
+  <ul>
+    <li><b>Nel gruppo</b>: Mostra una scheda profilo compatta all'interno del gruppo Dashboard 2.0 selezionato.</li>
+    <li><b>Barra app (in alto a destra)</b>: Mostra un pulsante avatar nella barra superiore che apre un menu profilo su ogni pagina. Richiede che la barra del titolo della dashboard sia visibile.</li>
+  </ul>
+  <h3>Impostazioni</h3>
+  <ul>
+    <li><b>Mostra email / ruolo / pulsante disconnetti</b>: Attiva o nasconde i singoli dettagli e azioni del profilo.</li>
+    <li><b>Includi interruttore notifiche push</b>: Mostra o nasconde il selettore push insieme all'<b>Etichetta push</b> e al <b>testo stato notifiche push</b>.</li>
+    <li><b>Sincronizza automaticamente l'iscrizione push esistente</b>: Se attivo, i browser con autorizzazione già concessa risincronizzano automaticamente la registrazione push al caricamento.</li>
+  </ul>
+  <h3>Notifiche push</h3>
+  <p>Quando connessi tramite NR Connect e con il push attivo sul portale, gli utenti possono gestire le notifiche push direttamente dal widget. La disconnessione rimuove automaticamente l'iscrizione del browser.</p>
+  <p>In caso di accesso locale senza autenticazione remota NR Connect, il widget mostra uno stato neutro "Accesso locale" senza controlli push né disconnessione.</p>
+  <h3>Uscite</h3>
+  <dl class="message-properties">
+    <dt>topic <span class="property-type">string</span></dt>
+    <dd><code>"push"</code> quando arriva un messaggio push in primo piano, oppure <code>"push_subscribed"</code> / <code>"push_unsubscribed"</code> al cambio di stato.</dd>
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>Payload della notifica o dettagli dell'iscrizione (<code>{ subscribed }</code>).</dd>
+  </dl>
+</script>

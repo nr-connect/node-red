@@ -1,0 +1,24 @@
+<script type="text/html" data-help-name="nr-connect-notify">
+  <p>Envoie une notification push navigateur aux utilisateurs Dashboard 2.0 abonnés via NR Connect.</p>
+  <h3>Détails</h3>
+  <p>Utilise la connexion NR Connect active depuis la configuration runtime : aucun identifiant n'est stocké dans <code>flows.json</code>. Les utilisateurs doivent activer les notifications push via le widget <b>nrc profile</b> pour recevoir les alertes.</p>
+  <p><b>Destinataires</b> et <b>Portée de page</b> s'appliquent ensemble : l'utilisateur doit appartenir au groupe sélectionné <i>et</i> être autorisé à voir la page Dashboard 2.0 choisie (si définie). Cliquer sur la notification ouvre l'<b>URL au clic</b> ou, à défaut, la <b>Portée de page</b>.</p>
+  <h3>Entrées</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">string | object</span></dt>
+    <dd>Texte par défaut de la notification lorsque <b>Contenu</b> est réglé sur <code>msg.payload</code>. Les objets sont sérialisés en JSON.</dd>
+    <dt class="optional">topic <span class="property-type">string</span></dt>
+    <dd>Titre de repli si le <b>Titre</b> configuré est vide.</dd>
+    <dt class="optional">pageId <span class="property-type">string</span></dt>
+    <dd>Remplace la <b>Portée de page</b> configurée pour ce message.</dd>
+    <dt class="optional">recipients <span class="property-type">string | string[]</span></dt>
+    <dd>E-mails séparés par virgule/point-virgule ou tableau d'e-mails. Cible ces adresses automatiquement sauf si <code>msg.notification.target</code> est défini.</dd>
+    <dt class="optional">notification <span class="property-type">object</span></dt>
+    <dd>Surcharges par message (priorité maximale) : <code>{ title, body, pageId, url, tag, icon, image, target, emails, recipients, requireInteraction, urgency, ttlSeconds, data }</code>.</dd>
+  </dl>
+  <h3>Sorties</h3>
+  <dl class="message-properties">
+    <dt>pushResult <span class="property-type">object</span></dt>
+    <dd>Résumé de livraison renvoyé par le portail : <code>{ ok, sentCount, failedCount, removedCount, targetedUsersCount }</code>.</dd>
+  </dl>
+</script>

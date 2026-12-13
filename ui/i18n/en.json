@@ -1,0 +1,43 @@
+{
+  "account": {
+    "unavailable": "Profile unavailable",
+    "localAccess": "Local access",
+    "loadError": "Could not load account details",
+    "directConnection": "Direct connection",
+    "triggerAria": "Account: {name}",
+    "buttons": {
+      "signOut": "Sign out"
+    }
+  },
+  "roles": {
+    "admin": "Admin",
+    "operator": "Operator",
+    "viewer": "Viewer"
+  },
+  "push": {
+    "defaultLabel": "Push Notifications",
+    "pills": {
+      "na": "N/A",
+      "blocked": "Blocked",
+      "on": "On",
+      "off": "Off"
+    },
+    "statusOff": "Off — toggle to enable push alerts",
+    "statusBlocked": "Notifications blocked in browser settings — allow in site settings",
+    "statusSubscribed": "Subscribed for push alerts",
+    "statusUnsubscribed": "Unsubscribed from push alerts",
+    "statusHttpsRequired": "Push notifications require HTTPS",
+    "statusUnsupported": "Push notifications are not supported in this browser",
+    "statusRequesting": "Requesting notification permission...",
+    "statusUpdating": "Updating push subscription...",
+    "statusDismissed": "Permission prompt dismissed",
+    "statusConfigLoadFailed": "Unable to load push configuration",
+    "statusNotConfigured": "Push notifications are not configured on the portal",
+    "statusRegisterFailed": "Could not register this browser for push notifications",
+    "statusUpdateFailed": "Failed to update push subscription",
+    "statusInitFailed": "Push initialization failed",
+    "statusSetupTimedOut": "Push notification setup timed out",
+    "statusSetupFailed": "Push notification setup failed",
+    "serverReturnedHttp": "Server returned HTTP {status}"
+  }
+}

@@ -2724,3 +2724,163 @@ test("security regressions: fail-closed env lockdown, sync floor, token scrub, h
   });
   assert.equal(hooks.onAction(viewerSocket, "w1", { payload: 1 }), null);
 });
+
+test("Node-RED native localization catalogs, packaging, and structured errorCode parity", async () => {
+  const pkgRoot = path.resolve(__dirname, "..");
+  const pkgJson = JSON.parse(fs.readFileSync(path.join(pkgRoot, "package.json"), "utf8"));
+  assert.equal(Array.isArray(pkgJson.files), true);
+  assert.equal(pkgJson.files.includes("locales/"), true);
+  assert.equal(pkgJson.files.includes("nodes/"), true);
+
+  const localeDirs = ["en-US", "de", "fr", "it", "nl"];
+  const infraPatterns = [
+    /\btunnels?\b/i,
+    /\bkv\b/i,
+    /\bingress\b/i,
+    /\bhmac\b/i,
+    /\bjwt\b/i,
+    /\btokens?\b/i,
+    /\bacl\b/i,
+    /\brbac\b/i,
+    /\bcname\b/i,
+    /\bdns\b/i,
+    /\bcloudflared\b/i,
+    /\bcloudflare\b/i,
+    /\bworkers?\b/i,
+    /sharedsecret/i,
+    /\bprovisioning\b/i,
+  ];
+
+  const baseErrors = JSON.parse(
+    fs.readFileSync(path.join(pkgRoot, "locales", "en-US", "index.json"), "utf8")
+  ).errors;
+  assert.ok(baseErrors && typeof baseErrors === "object");
+
+  const visitStrings = (obj, onStr) => {
+    if (typeof obj === "string") {
+      onStr(obj);
+      return;
+    }
+    if (obj && typeof obj === "object") {
+      for (const val of Object.values(obj)) {
+        visitStrings(val, onStr);
+      }
+    }
+  };
+
+  for (const localeDir of localeDirs) {
+    const requiredFiles = [
+      path.join(pkgRoot, "locales", localeDir, "index.json"),
+      path.join(pkgRoot, "nodes", "locales", localeDir, "nr-connect-notify.json"),
+      path.join(pkgRoot, "nodes", "locales", localeDir, "nr-connect-notify.html"),
+      path.join(pkgRoot, "nodes", "locales", localeDir, "ui-nr-connect-profile.json"),
+      path.join(pkgRoot, "nodes", "locales", localeDir, "ui-nr-connect-profile.html"),
+    ];
+    for (const filePath of requiredFiles) {
+      assert.equal(fs.existsSync(filePath), true, `Missing locale asset: ${filePath}`);
+      const content = fs.readFileSync(filePath, "utf8");
+      if (filePath.endsWith(".json")) {
+        const parsed = JSON.parse(content);
+        visitStrings(parsed, (str) => {
+          for (const pat of infraPatterns) {
+            assert.equal(pat.test(str), false, `Banned jargon ${pat} in ${filePath}: ${str}`);
+          }
+        });
+      } else {
+        const textOnly = content.replace(/<[^>]+>/g, " ");
+        for (const pat of infraPatterns) {
+          assert.equal(pat.test(textOnly), false, `Banned jargon ${pat} in ${filePath}`);
+        }
+      }
+    }
+  }
+
+  // Verify structured errorCode on connectionManager responses and en-US error catalog parity
+  const invalidHarness = createManagerHarness();
+  try {
+    const invalidOutcome = await invalidHarness.manager.connect("not-a-valid-code");
+    assert.equal(invalidOutcome.status, 400);
+    assert.equal(invalidOutcome.error, USER_ERRORS.INVALID_CODE);
+    assert.equal(invalidOutcome.errorCode, "INVALID_CODE");
+    assert.ok(baseErrors[invalidOutcome.errorCode]);
+
+    const badRoute = invokeMockRes();
+    await invalidHarness.routes.post.get("/nr-connect/connect")(
+      { body: { code: "not-a-valid-code" } },
+      badRoute.res
+    );
+    assert.equal(badRoute.out.statusCode, 400);
+    assert.equal(badRoute.out.body.errorCode, "INVALID_CODE");
+  } finally {
+    invalidHarness.cleanup();
+  }
+
+  const envCode = encodeCompositeToken({
+    tunnelId: "inst_err_env",
+    cfTunnelToken: "cf_err_env",
+    sharedSecret: "sec_err_env",
+    apiUrl: "https://app.nr-connect.com",
+  });
+  const envHarness = createManagerHarness({
+    env: { NR_CONNECT_TOKEN: envCode },
+    syncPortal: async () => {
+      throw new Error("offline");
+    },
+  });
+  try {
+    await envHarness.manager.init();
+    const envConnect = await envHarness.manager.connect(envHarness.sampleRawToken);
+    assert.equal(envConnect.status, 409);
+    assert.equal(envConnect.error, USER_ERRORS.ENV_MANAGED);
+    assert.equal(envConnect.errorCode, "ENV_MANAGED");
+    assert.ok(baseErrors[envConnect.errorCode]);
+
+    const envDisconnect = await envHarness.manager.disconnect();
+    assert.equal(envDisconnect.status, 409);
+    assert.equal(envDisconnect.error, USER_ERRORS.ENV_MANAGED);
+    assert.equal(envDisconnect.errorCode, "ENV_MANAGED");
+  } finally {
+    envHarness.cleanup();
+  }
+
+  const sysTmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nrc-i18n-sys-"));
+  try {
+    const sysRed = {
+      version: () => "5.0.9",
+      settings: { userDir: sysTmpDir },
+      log: { info() {}, warn() {}, error() {}, debug() {} },
+      nodes: { eachNode() {} },
+      comms: { publish() {} },
+    };
+    const sysToken = encodeCompositeToken({
+      tunnelId: "inst_err_sys",
+      cfTunnelToken: "cf_err_sys",
+      sharedSecret: "sec_err_sys",
+      apiUrl: "https://app.nr-connect.com",
+    });
+    const sysManager = createConnectionManager({
+      RED: sysRed,
+      userDir: sysTmpDir,
+      pluginVersion: "0.1.0",
+      ensureBinary: async () => "/usr/bin/cloudflared",
+      resolveBinaryInfo: () => ({
+        path: "/usr/bin/cloudflared",
+        source: "system",
+        version: "2026.10.0",
+      }),
+      spawnDaemon: () => ({ stop() {}, async stopAndWait() {} }),
+      syncPortal: async () => ({
+        ok: true,
+        pagesCount: 0,
+        response: { ok: true, requireSecureAccess: false },
+      }),
+    });
+    await sysManager.connect(sysToken);
+    const sysUpdate = await sysManager.updateConnectorNow();
+    assert.equal(sysUpdate.status, 409);
+    assert.equal(sysUpdate.errorCode, "CONNECTOR_SYSTEM_MANAGED");
+    assert.ok(baseErrors[sysUpdate.errorCode]);
+  } finally {
+    fs.rmSync(sysTmpDir, { recursive: true, force: true });
+  }
+});

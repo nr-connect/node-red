@@ -1,0 +1,64 @@
+{
+  "label": {
+    "name": "Nom",
+    "title": "Titre",
+    "body": "Contenu",
+    "recipients": "Destinataires",
+    "emails": "E-mails",
+    "pageScope": "Portée de page",
+    "clickUrl": "URL au clic",
+    "replaceTag": "Tag de remplacement",
+    "urgency": "Urgence",
+    "requireInteraction": "Exiger un clic/fermeture"
+  },
+  "placeholder": {
+    "name": "Nom",
+    "title": "Alerte Node-RED (ou msg.topic)",
+    "body": "Message de notification",
+    "emails": "alice@example.com, bob@example.com",
+    "clickUrl": "/dashboard/hvac (par défaut : Portée de page)",
+    "replaceTag": "ex. hvac-alarm (optionnel)"
+  },
+  "hint": {
+    "emails": "Séparez plusieurs adresses par des virgules ou points-virgules.",
+    "pageDefault": "Optionnel : limite l'envoi aux utilisateurs autorisés sur cette page et l'ouvre au clic.",
+    "pageNoPages": "Aucune page Dashboard 2.0 synchronisée. Déployez une page Dashboard 2.0 pour cibler par page.",
+    "pageOffline": "Impossible de charger les pages Dashboard 2.0 (NR Connect est peut-être hors ligne).",
+    "clickUrl": "Chemin du Dashboard à ouvrir lors du clic sur la notification.",
+    "replaceTag": "Les nouvelles alertes avec le même tag remplacent les alertes non lues au lieu de les empiler.",
+    "requireInteraction": "Maintient la notification affichée jusqu'à sa fermeture (selon le navigateur/OS)."
+  },
+  "target": {
+    "all": "Tous les membres de l'instance",
+    "admins": "Admins et propriétaire uniquement",
+    "emails": "E-mails spécifiques"
+  },
+  "urgency": {
+    "normal": "Normale (par défaut)",
+    "high": "Haute (envoi immédiat)",
+    "low": "Basse (économie batterie)",
+    "veryLow": "Très basse (arrière-plan)"
+  },
+  "page": {
+    "any": "Toute page (aucune restriction)",
+    "untitled": "Page sans titre",
+    "idFallback": "ID de page : __id__"
+  },
+  "advanced": {
+    "toggle": "Options avancées"
+  },
+  "status": {
+    "notConnected": "non connecté",
+    "ready": "prêt",
+    "sending": "envoi...",
+    "noRecipients": "aucun e-mail destinataire",
+    "sentOne": "envoyé (1 appareil)",
+    "sentMany": "envoyé (__count__ appareils)",
+    "noActiveDevices": "0 appareil actif",
+    "sendFailed": "échec de l'envoi"
+  },
+  "errors": {
+    "notConnected": "NR Connect n'est pas connecté au portail",
+    "emptyBody": "Le contenu de la notification ne peut pas être vide"
+  }
+}

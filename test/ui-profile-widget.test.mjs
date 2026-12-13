@@ -1074,4 +1074,103 @@ describe("UINrConnectProfile widget", () => {
     expect(await wrapper.vm.clearEdgeSession()).toBeNull();
     wrapper.unmount();
   });
+
+  it.each([
+    {
+      locale: "en",
+      signOut: "Sign out",
+      viewerRole: "Viewer",
+      pushLabel: "Push Notifications",
+      pushOff: "Off — toggle to enable push alerts",
+    },
+    {
+      locale: "de",
+      signOut: "Abmelden",
+      viewerRole: "Betrachter",
+      pushLabel: "Push-Mitteilungen",
+      pushOff: "Aus — zum Aktivieren umschalten",
+    },
+    {
+      locale: "fr",
+      signOut: "Se déconnecter",
+      viewerRole: "Lecteur",
+      pushLabel: "Notifications push",
+      pushOff: "Désactivé — activer pour recevoir les alertes",
+    },
+    {
+      locale: "it",
+      signOut: "Disconnetti",
+      viewerRole: "Visitatore",
+      pushLabel: "Notifiche push",
+      pushOff: "Disattive — attiva per ricevere gli avvisi push",
+    },
+    {
+      locale: "nl",
+      signOut: "Uitloggen",
+      viewerRole: "Kijker",
+      pushLabel: "Pushmeldingen",
+      pushOff: "Uit — schakel in voor pushmeldingen",
+    },
+  ])(
+    "renders localized strings via __nr_connect_locale cookie (%s)",
+    async ({ locale, signOut, viewerRole, pushLabel, pushOff }) => {
+      createBrowserMocks({ permission: "default" });
+      Object.defineProperty(document, "cookie", {
+        configurable: true,
+        writable: true,
+        value: `__nr_connect_locale=${locale}`,
+      });
+      vi.stubGlobal(
+        "fetch",
+        makeStandardFetch({
+          profileResponse: {
+            user: {
+              name: "Ada Lovelace",
+              email: "ada@example.com",
+              role: "viewer",
+              photoUrl: null,
+            },
+            local: false,
+            signOutBaseUrl: "https://app.nr-connect.com/signout",
+          },
+        })
+      );
+
+      const { wrapper } = mountProfile({
+        placement: "group",
+        pushLabel: "Push Notifications",
+      });
+      await flushPromises();
+
+      expect(wrapper.find(".nrc-profile-role").text()).toBe(viewerRole);
+      expect(wrapper.find(".nrc-profile-push-label").text()).toBe(pushLabel);
+      expect(wrapper.find(".nrc-profile-push-status").text()).toBe(pushOff);
+      expect(wrapper.find(".nrc-profile-signout").text()).toContain(signOut);
+      wrapper.unmount();
+    }
+  );
+
+  it("preserves custom non-default pushLabel and falls back to navigator.language", async () => {
+    createBrowserMocks({ permission: "default" });
+    Object.defineProperty(document, "cookie", {
+      configurable: true,
+      writable: true,
+      value: "",
+    });
+    Object.defineProperty(navigator, "languages", {
+      configurable: true,
+      value: ["de-AT", "en-US"],
+    });
+    vi.stubGlobal("fetch", makeStandardFetch({}));
+
+    const { wrapper } = mountProfile({
+      placement: "group",
+      pushLabel: "Klingel-Alarme",
+    });
+    await flushPromises();
+
+    expect(wrapper.find(".nrc-profile-push-label").text()).toBe("Klingel-Alarme");
+    expect(wrapper.find(".nrc-profile-signout").text()).toContain("Abmelden");
+    wrapper.unmount();
+  });
 });

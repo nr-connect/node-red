@@ -1,0 +1,43 @@
+{
+  "account": {
+    "unavailable": "Profiel niet beschikbaar",
+    "localAccess": "Lokale toegang",
+    "loadError": "Kan accountgegevens niet laden",
+    "directConnection": "Directe verbinding",
+    "triggerAria": "Account: {name}",
+    "buttons": {
+      "signOut": "Uitloggen"
+    }
+  },
+  "roles": {
+    "admin": "Admin",
+    "operator": "Operator",
+    "viewer": "Kijker"
+  },
+  "push": {
+    "defaultLabel": "Pushmeldingen",
+    "pills": {
+      "na": "N.v.t.",
+      "blocked": "Geblokkeerd",
+      "on": "Aan",
+      "off": "Uit"
+    },
+    "statusOff": "Uit — schakel in voor pushmeldingen",
+    "statusBlocked": "Meldingen geblokkeerd in browser — sta toe in site-instellingen",
+    "statusSubscribed": "Geabonneerd op pushmeldingen",
+    "statusUnsubscribed": "Afgemeld voor pushmeldingen",
+    "statusHttpsRequired": "Pushmeldingen vereisen HTTPS",
+    "statusUnsupported": "Pushmeldingen worden niet ondersteund in deze browser",
+    "statusRequesting": "Toestemming voor meldingen vragen...",
+    "statusUpdating": "Push-abonnement bijwerken...",
+    "statusDismissed": "Toestemmingsvenster gesloten",
+    "statusConfigLoadFailed": "Kan pushconfiguratie niet laden",
+    "statusNotConfigured": "Pushmeldingen zijn niet geconfigureerd op het portaal",
+    "statusRegisterFailed": "Kan deze browser niet registreren voor pushmeldingen",
+    "statusUpdateFailed": "Bijwerken van push-abonnement mislukt",
+    "statusInitFailed": "Push-initialisatie mislukt",
+    "statusSetupTimedOut": "Time-out bij instellen van pushmeldingen",
+    "statusSetupFailed": "Instellen van pushmeldingen mislukt",
+    "serverReturnedHttp": "Server gaf HTTP {status} terug"
+  }
+}

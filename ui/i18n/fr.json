@@ -1,0 +1,43 @@
+{
+  "account": {
+    "unavailable": "Profil indisponible",
+    "localAccess": "Accès local",
+    "loadError": "Impossible de charger les détails du compte",
+    "directConnection": "Connexion directe",
+    "triggerAria": "Compte : {name}",
+    "buttons": {
+      "signOut": "Se déconnecter"
+    }
+  },
+  "roles": {
+    "admin": "Admin",
+    "operator": "Opérateur",
+    "viewer": "Lecteur"
+  },
+  "push": {
+    "defaultLabel": "Notifications push",
+    "pills": {
+      "na": "N/D",
+      "blocked": "Bloqué",
+      "on": "Activé",
+      "off": "Désactivé"
+    },
+    "statusOff": "Désactivé — activer pour recevoir les alertes",
+    "statusBlocked": "Notifications bloquées dans le navigateur — autorisez ce site",
+    "statusSubscribed": "Abonné aux notifications push",
+    "statusUnsubscribed": "Désabonné des notifications push",
+    "statusHttpsRequired": "Les notifications push nécessitent HTTPS",
+    "statusUnsupported": "Notifications push non prises en charge par ce navigateur",
+    "statusRequesting": "Demande d'autorisation en cours...",
+    "statusUpdating": "Mise à jour de l'abonnement push...",
+    "statusDismissed": "Demande d'autorisation ignorée",
+    "statusConfigLoadFailed": "Impossible de charger la configuration push",
+    "statusNotConfigured": "Les notifications push ne sont pas configurées sur le portail",
+    "statusRegisterFailed": "Impossible d'enregistrer ce navigateur pour le push",
+    "statusUpdateFailed": "Échec de la mise à jour de l'abonnement push",
+    "statusInitFailed": "Échec de l'initialisation push",
+    "statusSetupTimedOut": "Délai d'attente dépassé lors de la configuration push",
+    "statusSetupFailed": "Échec de la configuration push",
+    "serverReturnedHttp": "Le serveur a renvoyé HTTP {status}"
+  }
+}

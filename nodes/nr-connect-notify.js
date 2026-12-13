@@ -77,6 +77,27 @@ function parseEmailsList(raw) {
   return [];
 }
 
+const NODE_I18N_NS = "@nr-connect/node-red/nr-connect-notify:";
+
+function tr(RED, key, fallback, params) {
+  const fullKey = NODE_I18N_NS + key;
+  let translated = null;
+  if (RED && typeof RED._ === "function") {
+    try {
+      translated = RED._(fullKey, params || {});
+    } catch {
+      /* fall back to English default */
+    }
+  }
+  let out = !translated || translated === fullKey || translated === key ? fallback : translated;
+  if (params && typeof params === "object") {
+    for (const [k, v] of Object.entries(params)) {
+      out = out.split(`__${k}__`).join(String(v));
+    }
+  }
+  return out;
+}
+
 async function buildNotificationPayload(RED, node, config, msg) {
   const override =
     msg && typeof msg.notification === "object" && msg.notification !== null
@@ -114,7 +135,7 @@ async function buildNotificationPayload(RED, node, config, msg) {
         : JSON.stringify(rawBody);
   }
   if (!bodyStr) {
-    throw new Error("Notification body cannot be empty");
+    throw new Error(tr(RED, "errors.emptyBody", "Notification body cannot be empty"));
   }
 
   const pageId = normalizeStringOrNull(override.pageId ?? msg?.pageId ?? config.pageId);
@@ -190,9 +211,13 @@ module.exports = function (RED) {
       if (closed || inFlightCount > 0) return;
       const active = getActiveConfig();
       if (!active || !active.rawToken) {
-        node.status({ fill: "yellow", shape: "ring", text: "not connected" });
+        node.status({
+          fill: "yellow",
+          shape: "ring",
+          text: tr(RED, "status.notConnected", "not connected"),
+        });
       } else {
-        node.status({ fill: "blue", shape: "dot", text: "ready" });
+        node.status({ fill: "blue", shape: "dot", text: tr(RED, "status.ready", "ready") });
       }
     };
 
@@ -225,9 +250,15 @@ module.exports = function (RED) {
       clearStatusResetTimer();
       const activeConfig = getActiveConfig();
       if (!activeConfig || !activeConfig.rawToken || !activeConfig.apiUrl) {
-        const err = new Error("NR Connect is not connected to the portal");
+        const err = new Error(
+          tr(RED, "errors.notConnected", "NR Connect is not connected to the portal")
+        );
         if (!closed) {
-          node.status({ fill: "red", shape: "ring", text: "not connected" });
+          node.status({
+            fill: "red",
+            shape: "ring",
+            text: tr(RED, "status.notConnected", "not connected"),
+          });
           scheduleStatusReset();
         }
         if (done) done(err);
@@ -238,7 +269,7 @@ module.exports = function (RED) {
       inFlightCount += 1;
       try {
         if (!closed) {
-          node.status({ fill: "blue", shape: "ring", text: "sending..." });
+          node.status({ fill: "blue", shape: "ring", text: tr(RED, "status.sending", "sending...") });
         }
         const payload = await buildNotificationPayload(RED, node, config, msg);
 
@@ -252,7 +283,11 @@ module.exports = function (RED) {
           };
           inFlightCount = Math.max(0, inFlightCount - 1);
           if (!closed && inFlightCount === 0) {
-            node.status({ fill: "yellow", shape: "ring", text: "no recipient emails" });
+            node.status({
+              fill: "yellow",
+              shape: "ring",
+              text: tr(RED, "status.noRecipients", "no recipient emails"),
+            });
             scheduleStatusReset();
           }
           send({ ...msg, pushResult: emptyResult });
@@ -269,13 +304,16 @@ module.exports = function (RED) {
             node.status({
               fill: "green",
               shape: "dot",
-              text: `sent (${sentCount} device${sentCount === 1 ? "" : "s"})`,
+              text:
+                sentCount === 1
+                  ? tr(RED, "status.sentOne", "sent (1 device)")
+                  : tr(RED, "status.sentMany", "sent (__count__ devices)", { count: sentCount }),
             });
           } else {
             node.status({
               fill: "yellow",
               shape: "ring",
-              text: "0 active devices",
+              text: tr(RED, "status.noActiveDevices", "0 active devices"),
             });
           }
           scheduleStatusReset();
@@ -290,7 +328,7 @@ module.exports = function (RED) {
           node.status({
             fill: "red",
             shape: "ring",
-            text: (err?.message || "send failed").slice(0, 32),
+            text: (err?.message || tr(RED, "status.sendFailed", "send failed")).slice(0, 32),
           });
           scheduleStatusReset();
         }

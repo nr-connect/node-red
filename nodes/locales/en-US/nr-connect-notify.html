@@ -1,0 +1,24 @@
+<script type="text/html" data-help-name="nr-connect-notify">
+  <p>Sends a browser push notification to subscribed Dashboard 2.0 users via NR Connect.</p>
+  <h3>Details</h3>
+  <p>Uses the active NR Connect connection from runtime settings—no push credentials or secrets are stored in <code>flows.json</code>. Users must enable push notifications via the <b>nrc profile</b> widget to receive alerts.</p>
+  <p><b>Recipients</b> and <b>Page Scope</b> both apply: a user must match the selected recipient group <i>and</i> have permission to view the chosen Dashboard 2.0 page (if set). Clicking the notification opens <b>Click URL</b>, or falls back to the selected <b>Page Scope</b>.</p>
+  <h3>Inputs</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">string | object</span></dt>
+    <dd>Default notification body when <b>Body</b> is set to <code>msg.payload</code>. Objects are JSON-serialized.</dd>
+    <dt class="optional">topic <span class="property-type">string</span></dt>
+    <dd>Fallback notification title if the configured <b>Title</b> evaluates to empty.</dd>
+    <dt class="optional">pageId <span class="property-type">string</span></dt>
+    <dd>Overrides the configured <b>Page Scope</b> for this message.</dd>
+    <dt class="optional">recipients <span class="property-type">string | string[]</span></dt>
+    <dd>Comma/semicolon-separated emails or array of emails. Automatically targets those emails unless <code>msg.notification.target</code> is explicitly set.</dd>
+    <dt class="optional">notification <span class="property-type">object</span></dt>
+    <dd>Per-message overrides (highest priority): <code>{ title, body, pageId, url, tag, icon, image, target, emails, recipients, requireInteraction, urgency, ttlSeconds, data }</code>.</dd>
+  </dl>
+  <h3>Outputs</h3>
+  <dl class="message-properties">
+    <dt>pushResult <span class="property-type">object</span></dt>
+    <dd>Delivery summary returned by the portal: <code>{ ok, sentCount, failedCount, removedCount, targetedUsersCount }</code>.</dd>
+  </dl>
+</script>

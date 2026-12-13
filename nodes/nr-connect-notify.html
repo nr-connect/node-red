@@ -107,11 +107,39 @@
 
         const $pageSelect = $("#node-input-pageId");
         const $pageHint = $("#node-notify-page-hint");
+        const editorNode = this;
+        const NODE_I18N_NS = "@nr-connect/node-red/nr-connect-notify:";
+        function tr(key, fallback, params) {
+          const fullKey = NODE_I18N_NS + key;
+          let translated = null;
+          if (editorNode && typeof editorNode._ === "function") {
+            try {
+              translated = editorNode._(key, params || {});
+            } catch {}
+          }
+          if (
+            (!translated || translated === key || translated === fullKey) &&
+            typeof RED !== "undefined" &&
+            typeof RED._ === "function"
+          ) {
+            try {
+              translated = RED._(fullKey, params || {});
+            } catch {}
+          }
+          let out = !translated || translated === key || translated === fullKey ? fallback : translated;
+          if (params && typeof params === "object") {
+            Object.keys(params).forEach(function (k) {
+              out = out.split("__" + k + "__").join(String(params[k]));
+            });
+          }
+          return out;
+        }
+
         $.getJSON("nr-connect/status")
           .done(function (status) {
             $pageSelect.empty();
             $pageSelect.append(
-              $("<option></option>").val("").text("Any page (no page restriction)")
+              $("<option></option>").val("").text(tr("page.any", "Any page (no page restriction)"))
             );
             const pages = Array.isArray(status && status.pages) ? status.pages : [];
             let foundSaved = savedPageId === "";
@@ -119,23 +147,32 @@
             pages.forEach(function (p) {
               if (!p || !p.id) return;
               if (p.id === savedPageId) foundSaved = true;
-              const label = (p.name || "Untitled Page") + " (" + (p.path || "/") + ")";
+              const label =
+                (p.name || tr("page.untitled", "Untitled Page")) + " (" + (p.path || "/") + ")";
               $pageSelect.append($("<option></option>").val(p.id).text(label));
               addedCount += 1;
             });
             if (savedPageId && !foundSaved) {
               $pageSelect.append(
-                $("<option></option>").val(savedPageId).text("Page ID: " + savedPageId)
+                $("<option></option>")
+                  .val(savedPageId)
+                  .text(tr("page.idFallback", "Page ID: __id__", { id: savedPageId }))
               );
             }
             $pageSelect.val(savedPageId);
             if (addedCount > 0) {
               $pageHint.text(
-                "Optional: restricts delivery to users who can view this page and opens it on click."
+                tr(
+                  "hint.pageDefault",
+                  "Optional: restricts delivery to users who can view this page and opens it on click."
+                )
               );
             } else {
               $pageHint.text(
-                "No Dashboard 2.0 pages synced yet. Deploy a Dashboard 2.0 page to scope alerts by page."
+                tr(
+                  "hint.pageNoPages",
+                  "No Dashboard 2.0 pages synced yet. Deploy a Dashboard 2.0 page to scope alerts by page."
+                )
               );
             }
           })
@@ -147,12 +184,17 @@
               }).length > 0;
             if (savedPageId && !hasSavedOption) {
               $pageSelect.append(
-                $("<option></option>").val(savedPageId).text("Page ID: " + savedPageId)
+                $("<option></option>")
+                  .val(savedPageId)
+                  .text(tr("page.idFallback", "Page ID: __id__", { id: savedPageId }))
               );
             }
             $pageSelect.val(savedPageId);
             $pageHint.text(
-              "Could not load Dashboard 2.0 pages (NR Connect may be offline)."
+              tr(
+                "hint.pageOffline",
+                "Could not load Dashboard 2.0 pages (NR Connect may be offline)."
+              )
             );
           });
       }
@@ -162,40 +204,40 @@
 
 <script type="text/html" data-template-name="nr-connect-notify">
   <div class="form-row">
-    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
-    <input type="text" id="node-input-name" placeholder="Name" />
+    <label for="node-input-name"><i class="fa fa-tag"></i> <span data-i18n="label.name">Name</span></label>
+    <input type="text" id="node-input-name" placeholder="Name" data-i18n="[placeholder]placeholder.name" />
   </div>
   <div class="form-row">
-    <label for="node-input-title"><i class="fa fa-header"></i> Title</label>
-    <input type="text" id="node-input-title" placeholder="Node-RED Alert (or msg.topic)" />
+    <label for="node-input-title"><i class="fa fa-header"></i> <span data-i18n="label.title">Title</span></label>
+    <input type="text" id="node-input-title" placeholder="Node-RED Alert (or msg.topic)" data-i18n="[placeholder]placeholder.title" />
     <input type="hidden" id="node-input-titleType" />
   </div>
   <div class="form-row">
-    <label for="node-input-body"><i class="fa fa-comment"></i> Body</label>
-    <input type="text" id="node-input-body" placeholder="Notification message" />
+    <label for="node-input-body"><i class="fa fa-comment"></i> <span data-i18n="label.body">Body</span></label>
+    <input type="text" id="node-input-body" placeholder="Notification message" data-i18n="[placeholder]placeholder.body" />
     <input type="hidden" id="node-input-bodyType" />
   </div>
   <div class="form-row">
-    <label for="node-input-target"><i class="fa fa-users"></i> Recipients</label>
+    <label for="node-input-target"><i class="fa fa-users"></i> <span data-i18n="label.recipients">Recipients</span></label>
     <select id="node-input-target" style="width: 70%;">
-      <option value="all">All instance members</option>
-      <option value="admins">Admins &amp; owner only</option>
-      <option value="emails">Specific emails</option>
+      <option value="all" data-i18n="target.all">All instance members</option>
+      <option value="admins" data-i18n="target.admins">Admins &amp; owner only</option>
+      <option value="emails" data-i18n="target.emails">Specific emails</option>
     </select>
   </div>
   <div class="form-row" id="node-row-emails">
-    <label for="node-input-emails"><i class="fa fa-envelope"></i> Emails</label>
-    <input type="text" id="node-input-emails" placeholder="alice@example.com, bob@example.com" />
-    <div style="margin-left: 105px; margin-top: 4px; font-size: 0.85em; opacity: 0.8;">
+    <label for="node-input-emails"><i class="fa fa-envelope"></i> <span data-i18n="label.emails">Emails</span></label>
+    <input type="text" id="node-input-emails" placeholder="alice@example.com, bob@example.com" data-i18n="[placeholder]placeholder.emails" />
+    <div style="margin-left: 105px; margin-top: 4px; font-size: 0.85em; opacity: 0.8;" data-i18n="hint.emails">
       Separate multiple addresses with commas or semicolons.
     </div>
   </div>
   <div class="form-row">
-    <label for="node-input-pageId"><i class="fa fa-window-maximize"></i> Page Scope</label>
+    <label for="node-input-pageId"><i class="fa fa-window-maximize"></i> <span data-i18n="label.pageScope">Page Scope</span></label>
     <select id="node-input-pageId" style="width: 70%;">
-      <option value="">Any page (no page restriction)</option>
+      <option value="" data-i18n="page.any">Any page (no page restriction)</option>
     </select>
-    <div id="node-notify-page-hint" style="margin-left: 105px; margin-top: 4px; font-size: 0.85em; opacity: 0.8;">
+    <div id="node-notify-page-hint" style="margin-left: 105px; margin-top: 4px; font-size: 0.85em; opacity: 0.8;" data-i18n="hint.pageDefault">
       Optional: restricts delivery to users who can view this page and opens it on click.
     </div>
   </div>
@@ -203,38 +245,38 @@
   <div class="form-row" style="margin-top: 12px; border-top: 1px solid var(--red-ui-secondary-border-color, #ddd); padding-top: 8px;">
     <a href="#" id="node-notify-advanced-toggle" aria-expanded="false" style="text-decoration: none; font-weight: 600;">
       <i id="node-notify-advanced-icon" class="fa fa-caret-right" style="width: 12px;"></i>
-      Advanced options
+      <span data-i18n="advanced.toggle">Advanced options</span>
     </a>
   </div>
   <div id="node-notify-advanced-section" style="display: none;">
     <div class="form-row">
-      <label for="node-input-url"><i class="fa fa-link"></i> Click URL</label>
-      <input type="text" id="node-input-url" placeholder="/dashboard/hvac (defaults to Page Scope)" />
-      <div style="margin-left: 105px; margin-top: 4px; font-size: 0.85em; opacity: 0.8;">
+      <label for="node-input-url"><i class="fa fa-link"></i> <span data-i18n="label.clickUrl">Click URL</span></label>
+      <input type="text" id="node-input-url" placeholder="/dashboard/hvac (defaults to Page Scope)" data-i18n="[placeholder]placeholder.clickUrl" />
+      <div style="margin-left: 105px; margin-top: 4px; font-size: 0.85em; opacity: 0.8;" data-i18n="hint.clickUrl">
         Dashboard path to open when the notification is clicked.
       </div>
     </div>
     <div class="form-row">
-      <label for="node-input-tag"><i class="fa fa-bookmark"></i> Replace Tag</label>
-      <input type="text" id="node-input-tag" placeholder="e.g. hvac-alarm (optional)" />
-      <div style="margin-left: 105px; margin-top: 4px; font-size: 0.85em; opacity: 0.8;">
+      <label for="node-input-tag"><i class="fa fa-bookmark"></i> <span data-i18n="label.replaceTag">Replace Tag</span></label>
+      <input type="text" id="node-input-tag" placeholder="e.g. hvac-alarm (optional)" data-i18n="[placeholder]placeholder.replaceTag" />
+      <div style="margin-left: 105px; margin-top: 4px; font-size: 0.85em; opacity: 0.8;" data-i18n="hint.replaceTag">
         New alerts with the same tag replace older unread alerts instead of stacking.
       </div>
     </div>
     <div class="form-row">
-      <label for="node-input-urgency"><i class="fa fa-bolt"></i> Urgency</label>
+      <label for="node-input-urgency"><i class="fa fa-bolt"></i> <span data-i18n="label.urgency">Urgency</span></label>
       <select id="node-input-urgency" style="width: 70%;">
-        <option value="normal">Normal (default)</option>
-        <option value="high">High (deliver immediately)</option>
-        <option value="low">Low (battery-friendly)</option>
-        <option value="very-low">Very Low (background only)</option>
+        <option value="normal" data-i18n="urgency.normal">Normal (default)</option>
+        <option value="high" data-i18n="urgency.high">High (deliver immediately)</option>
+        <option value="low" data-i18n="urgency.low">Low (battery-friendly)</option>
+        <option value="very-low" data-i18n="urgency.veryLow">Very Low (background only)</option>
       </select>
     </div>
     <div class="form-row">
       <label>&nbsp;</label>
       <input type="checkbox" id="node-input-requireInteraction" style="display:inline-block; width:auto; vertical-align:top;" />
-      <label for="node-input-requireInteraction" style="width:70%;">Require user click/dismissal</label>
-      <div style="margin-left: 105px; margin-top: 2px; font-size: 0.85em; opacity: 0.8;">
+      <label for="node-input-requireInteraction" style="width:70%;" data-i18n="label.requireInteraction">Require user click/dismissal</label>
+      <div style="margin-left: 105px; margin-top: 2px; font-size: 0.85em; opacity: 0.8;" data-i18n="hint.requireInteraction">
         Keeps the notification on screen until dismissed (where supported by the browser/OS).
       </div>
     </div>

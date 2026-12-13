@@ -1,0 +1,28 @@
+{
+  "label": {
+    "name": "Naam",
+    "placement": "Plaatsing",
+    "group": "Groep",
+    "ui": "UI",
+    "size": "Grootte",
+    "showEmail": "E-mailadres tonen",
+    "showRole": "Rol tonen",
+    "showSignOut": "Uitlogknop tonen",
+    "showPushToggle": "Schakelaar voor pushmeldingen opnemen",
+    "pushLabel": "Push-label",
+    "showPushStatus": "Hulptekst voor pushstatus tonen",
+    "autoSyncPush": "Bestaand browser-pushabonnement automatisch synchroniseren"
+  },
+  "placeholder": {
+    "name": "Naam",
+    "pushLabel": "Pushmeldingen"
+  },
+  "placement": {
+    "group": "In groep",
+    "appbar": "App-balk (rechtsboven)"
+  },
+  "errors": {
+    "missingUiBase": "Geen Dashboard 2.0 ui-base geconfigureerd voor plaatsing in app-balk",
+    "missingGroup": "Geen Dashboard 2.0-groep geconfigureerd"
+  }
+}

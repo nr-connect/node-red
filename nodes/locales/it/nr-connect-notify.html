@@ -1,0 +1,24 @@
+<script type="text/html" data-help-name="nr-connect-notify">
+  <p>Invia una notifica push del browser agli utenti Dashboard 2.0 iscritti tramite NR Connect.</p>
+  <h3>Dettagli</h3>
+  <p>Utilizza la connessione NR Connect attiva nelle impostazioni runtime: nessuna credenziale viene salvata in <code>flows.json</code>. Gli utenti devono abilitare le notifiche push tramite il widget <b>nrc profile</b> per ricevere gli avvisi.</p>
+  <p><b>Destinatari</b> e <b>Ambito pagina</b> si applicano entrambi: l'utente deve appartenere al gruppo scelto <i>e</i> avere il permesso di vedere la pagina Dashboard 2.0 (se impostata). Cliccando sulla notifica si apre l'<b>URL al clic</b> o la pagina scelta.</p>
+  <h3>Ingressi</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">string | object</span></dt>
+    <dd>Testo predefinito quando <b>Corpo</b> è impostato su <code>msg.payload</code>. Gli oggetti vengono serializzati in JSON.</dd>
+    <dt class="optional">topic <span class="property-type">string</span></dt>
+    <dd>Titolo alternativo se il <b>Titolo</b> configurato risulta vuoto.</dd>
+    <dt class="optional">pageId <span class="property-type">string</span></dt>
+    <dd>Sovrascrive l'<b>Ambito pagina</b> configurato per questo messaggio.</dd>
+    <dt class="optional">recipients <span class="property-type">string | string[]</span></dt>
+    <dd>Email separate da virgola/punto e virgola o array di email. Invia automaticamente a questi indirizzi salvo impostazione esplicita di <code>msg.notification.target</code>.</dd>
+    <dt class="optional">notification <span class="property-type">object</span></dt>
+    <dd>Sovrascritture per messaggio (priorità massima): <code>{ title, body, pageId, url, tag, icon, image, target, emails, recipients, requireInteraction, urgency, ttlSeconds, data }</code>.</dd>
+  </dl>
+  <h3>Uscite</h3>
+  <dl class="message-properties">
+    <dt>pushResult <span class="property-type">object</span></dt>
+    <dd>Riepilogo di consegna restituito dal portale: <code>{ ok, sentCount, failedCount, removedCount, targetedUsersCount }</code>.</dd>
+  </dl>
+</script>

@@ -1,0 +1,64 @@
+{
+  "label": {
+    "name": "Name",
+    "title": "Titel",
+    "body": "Inhalt",
+    "recipients": "Empfänger",
+    "emails": "E-Mails",
+    "pageScope": "Seitenbereich",
+    "clickUrl": "Klick-URL",
+    "replaceTag": "Ersetzungs-Tag",
+    "urgency": "Dringlichkeit",
+    "requireInteraction": "Bestätigung durch Klick erfordern"
+  },
+  "placeholder": {
+    "name": "Name",
+    "title": "Node-RED Warnung (oder msg.topic)",
+    "body": "Mitteilungstext",
+    "emails": "alice@example.com, bob@example.com",
+    "clickUrl": "/dashboard/hvac (Standard: Seitenbereich)",
+    "replaceTag": "z. B. hvac-alarm (optional)"
+  },
+  "hint": {
+    "emails": "Mehrere Adressen mit Komma oder Semikolon trennen.",
+    "pageDefault": "Optional: beschränkt die Zustellung auf Benutzer mit Zugriff auf diese Seite und öffnet sie beim Klick.",
+    "pageNoPages": "Noch keine Dashboard 2.0-Seiten synchronisiert. Deployen Sie eine Dashboard 2.0-Seite für seitenbezogene Alarme.",
+    "pageOffline": "Dashboard 2.0-Seiten konnten nicht geladen werden (NR Connect ist evtl. offline).",
+    "clickUrl": "Dashboard-Pfad, der beim Klick auf die Mitteilung geöffnet wird.",
+    "replaceTag": "Neue Mitteilungen mit demselben Tag ersetzen ältere ungelesene Meldungen statt sie zu stapeln.",
+    "requireInteraction": "Lässt die Mitteilung sichtbar, bis sie geschlossen wird (sofern vom Browser/OS unterstützt)."
+  },
+  "target": {
+    "all": "Alle Instanz-Mitglieder",
+    "admins": "Nur Admins & Eigentümer",
+    "emails": "Bestimmte E-Mail-Adressen"
+  },
+  "urgency": {
+    "normal": "Normal (Standard)",
+    "high": "Hoch (sofort zustellen)",
+    "low": "Niedrig (akkuschonend)",
+    "veryLow": "Sehr niedrig (nur Hintergrund)"
+  },
+  "page": {
+    "any": "Beliebige Seite (keine Einschränkung)",
+    "untitled": "Unbenannte Seite",
+    "idFallback": "Seiten-ID: __id__"
+  },
+  "advanced": {
+    "toggle": "Erweiterte Optionen"
+  },
+  "status": {
+    "notConnected": "nicht verbunden",
+    "ready": "bereit",
+    "sending": "wird gesendet...",
+    "noRecipients": "keine Empfänger-E-Mails",
+    "sentOne": "gesendet (1 Gerät)",
+    "sentMany": "gesendet (__count__ Geräte)",
+    "noActiveDevices": "0 aktive Geräte",
+    "sendFailed": "Senden fehlgeschlagen"
+  },
+  "errors": {
+    "notConnected": "NR Connect ist nicht mit dem Portal verbunden",
+    "emptyBody": "Der Mitteilungstext darf nicht leer sein"
+  }
+}

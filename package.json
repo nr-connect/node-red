@@ -18,6 +18,7 @@
     "index.js",
     "index.html",
     "lib/",
+    "locales/",
     "nodes/",
     "resources/",
     "ui/"

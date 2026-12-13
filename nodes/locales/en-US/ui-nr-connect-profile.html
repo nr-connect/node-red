@@ -1,0 +1,24 @@
+<script type="text/html" data-help-name="ui-nr-connect-profile">
+  <p>Dashboard 2.0 widget displaying the currently signed-in NR Connect user profile, browser push notification toggle, and sign-out action.</p>
+  <h3>Placements</h3>
+  <ul>
+    <li><b>In group</b>: Renders a compact profile card inside the selected Dashboard 2.0 group.</li>
+    <li><b>App bar (top-right)</b>: Renders an avatar button in the Dashboard 2.0 top bar that opens a profile menu on every page. Requires the dashboard title bar to be visible (not hidden).</li>
+  </ul>
+  <h3>Settings</h3>
+  <ul>
+    <li><b>Show email / Show role / Show sign-out button</b>: Toggle individual profile details and actions.</li>
+    <li><b>Include push notifications switch</b>: Shows or hides the push opt-in toggle, along with its custom <b>Push label</b> and <b>Show push status helper text</b>.</li>
+    <li><b>Automatically sync existing browser push subscription</b>: When enabled, browsers that already granted notification permission silently re-sync their push registration with NR Connect when the dashboard loads.</li>
+  </ul>
+  <h3>Push Notifications</h3>
+  <p>When signed in via NR Connect and push is enabled on the portal, users can toggle OS browser push notifications directly from this widget. Signing out automatically unregisters the current browser's push subscription.</p>
+  <p>When accessed locally without NR Connect remote authentication, the widget displays a neutral "Local access" state without push controls or a sign-out button.</p>
+  <h3>Outputs</h3>
+  <dl class="message-properties">
+    <dt>topic <span class="property-type">string</span></dt>
+    <dd><code>"push"</code> when a foreground push message arrives, or <code>"push_subscribed"</code> / <code>"push_unsubscribed"</code> on toggle.</dd>
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>Notification payload or subscription status details (<code>{ subscribed }</code>).</dd>
+  </dl>
+</script>

@@ -1,0 +1,43 @@
+{
+  "account": {
+    "unavailable": "Profil nicht verfügbar",
+    "localAccess": "Lokaler Zugriff",
+    "loadError": "Kontodetails konnten nicht geladen werden",
+    "directConnection": "Direkte Verbindung",
+    "triggerAria": "Konto: {name}",
+    "buttons": {
+      "signOut": "Abmelden"
+    }
+  },
+  "roles": {
+    "admin": "Admin",
+    "operator": "Operator",
+    "viewer": "Betrachter"
+  },
+  "push": {
+    "defaultLabel": "Push-Mitteilungen",
+    "pills": {
+      "na": "N/V",
+      "blocked": "Blockiert",
+      "on": "Ein",
+      "off": "Aus"
+    },
+    "statusOff": "Aus — zum Aktivieren umschalten",
+    "statusBlocked": "In den Browsereinstellungen blockiert — für diese Seite erlauben",
+    "statusSubscribed": "Für Push-Mitteilungen angemeldet",
+    "statusUnsubscribed": "Von Push-Mitteilungen abgemeldet",
+    "statusHttpsRequired": "Push-Mitteilungen erfordern HTTPS",
+    "statusUnsupported": "Push-Mitteilungen werden in diesem Browser nicht unterstützt",
+    "statusRequesting": "Berechtigung wird angefordert...",
+    "statusUpdating": "Push-Abo wird aktualisiert...",
+    "statusDismissed": "Berechtigungsabfrage geschlossen",
+    "statusConfigLoadFailed": "Push-Konfiguration konnte nicht geladen werden",
+    "statusNotConfigured": "Push-Mitteilungen sind im Portal nicht konfiguriert",
+    "statusRegisterFailed": "Browser konnte nicht für Push registriert werden",
+    "statusUpdateFailed": "Push-Abo konnte nicht aktualisiert werden",
+    "statusInitFailed": "Push-Initialisierung fehlgeschlagen",
+    "statusSetupTimedOut": "Zeitüberschreitung bei der Push-Einrichtung",
+    "statusSetupFailed": "Push-Einrichtung fehlgeschlagen",
+    "serverReturnedHttp": "Serverantwort: HTTP {status}"
+  }
+}

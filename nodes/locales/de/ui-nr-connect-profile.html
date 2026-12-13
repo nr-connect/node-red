@@ -1,0 +1,24 @@
+<script type="text/html" data-help-name="ui-nr-connect-profile">
+  <p>Dashboard 2.0-Widget zur Anzeige des aktuell angemeldeten NR Connect-Benutzerprofils, des Schalters für Browser-Push-Mitteilungen und der Abmeldefunktion.</p>
+  <h3>Platzierungen</h3>
+  <ul>
+    <li><b>In Gruppe</b>: Zeigt eine kompakte Profilkarte innerhalb der gewählten Dashboard 2.0-Gruppe.</li>
+    <li><b>App-Leiste (oben rechts)</b>: Zeigt eine Avatar-Schaltfläche in der oberen Leiste, die auf jeder Seite ein Profilmenü öffnet. Erfordert eine sichtbare Titelleiste des Dashboards.</li>
+  </ul>
+  <h3>Einstellungen</h3>
+  <ul>
+    <li><b>E-Mail / Rolle / Abmelde-Schaltfläche anzeigen</b>: Einzelne Profildetails und Aktionen ein- oder ausblenden.</li>
+    <li><b>Schalter für Push-Mitteilungen einbinden</b>: Zeigt oder verbirgt den Push-Schalter samt individueller <b>Push-Beschriftung</b> und <b>Hilfetext für Push-Status</b>.</li>
+    <li><b>Vorhandenes Browser-Push-Abo automatisch synchronisieren</b>: Wenn aktiviert, synchronisieren Browser mit bereits erteilter Berechtigung ihre Push-Registrierung beim Laden des Dashboards automatisch mit NR Connect.</li>
+  </ul>
+  <h3>Push-Mitteilungen</h3>
+  <p>Wenn Benutzer über NR Connect angemeldet sind und Push im Portal aktiviert ist, können sie Browser-Benachrichtigungen direkt hier aktivieren. Beim Abmelden wird das Push-Abo dieses Browsers automatisch entfernt.</p>
+  <p>Bei lokalem Zugriff ohne NR Connect-Anmeldung zeigt das Widget einen neutralen „Lokaler Zugriff“-Status ohne Push-Steuerung oder Abmelde-Schaltfläche.</p>
+  <h3>Ausgänge</h3>
+  <dl class="message-properties">
+    <dt>topic <span class="property-type">string</span></dt>
+    <dd><code>"push"</code> bei einer eingehenden Push-Nachricht im Vordergrund oder <code>"push_subscribed"</code> / <code>"push_unsubscribed"</code> beim Umschalten.</dd>
+    <dt>payload <span class="property-type">object</span></dt>
+    <dd>Mitteilungs-Nutzdaten oder Abo-Status (<code>{ subscribed }</code>).</dd>
+  </dl>
+</script>

@@ -1,0 +1,24 @@
+<script type="text/html" data-help-name="nr-connect-notify">
+  <p>Verzendt een browser-pushmelding naar geabonneerde Dashboard 2.0-gebruikers via NR Connect.</p>
+  <h3>Details</h3>
+  <p>Gebruikt de actieve NR Connect-verbinding uit de runtime-instellingen; er worden geen geheime gegevens opgeslagen in <code>flows.json</code>. Gebruikers moeten pushmeldingen inschakelen via de widget <b>nrc profile</b> om meldingen te ontvangen.</p>
+  <p><b>Ontvangers</b> en <b>Paginabereik</b> gelden beide: een gebruiker moet binnen de gekozen groep vallen <i>én</i> toegang hebben tot de geselecteerde Dashboard 2.0-pagina (indien ingesteld). Klikken op de melding opent de <b>Klik-URL</b> of valt terug op het gekozen <b>Paginabereik</b>.</p>
+  <h3>Invoer</h3>
+  <dl class="message-properties">
+    <dt>payload <span class="property-type">string | object</span></dt>
+    <dd>Standaard meldingstekst wanneer <b>Bericht</b> is ingesteld op <code>msg.payload</code>. Objecten worden als JSON geserialiseerd.</dd>
+    <dt class="optional">topic <span class="property-type">string</span></dt>
+    <dd>Alternatieve titel als de ingestelde <b>Titel</b> leeg is.</dd>
+    <dt class="optional">pageId <span class="property-type">string</span></dt>
+    <dd>Overschrijft het ingestelde <b>Paginabereik</b> voor dit bericht.</dd>
+    <dt class="optional">recipients <span class="property-type">string | string[]</span></dt>
+    <dd>E-mailadressen gescheiden door komma/puntkomma of een array. Stuurt automatisch naar deze adressen tenzij <code>msg.notification.target</code> is opgegeven.</dd>
+    <dt class="optional">notification <span class="property-type">object</span></dt>
+    <dd>Overschrijvingen per bericht (hoogste prioriteit): <code>{ title, body, pageId, url, tag, icon, image, target, emails, recipients, requireInteraction, urgency, ttlSeconds, data }</code>.</dd>
+  </dl>
+  <h3>Uitvoer</h3>
+  <dl class="message-properties">
+    <dt>pushResult <span class="property-type">object</span></dt>
+    <dd>Bezorgoverzicht vanuit het portaal: <code>{ ok, sentCount, failedCount, removedCount, targetedUsersCount }</code>.</dd>
+  </dl>
+</script>

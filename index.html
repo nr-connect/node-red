@@ -223,13 +223,15 @@
     gap: 6px;
     min-width: 28px;
     min-height: 28px;
+    max-width: 100%;
     height: auto;
     line-height: 1.3;
     padding: 4px 10px;
     border: 1px solid var(--red-ui-form-input-border-color, #cccccc);
     border-radius: 4px;
     text-decoration: none;
-    white-space: nowrap;
+    white-space: normal;
+    text-align: center;
     font-size: 12px;
   }
 
@@ -399,9 +401,10 @@
 
   #nr-connect-sidebar .nrc-version-row {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: 6px 8px;
     font-size: 12px;
   }
 
@@ -425,6 +428,8 @@
     gap: 4px;
     padding: 1px 6px;
     border-radius: 999px;
+    max-width: 100%;
+    word-break: break-word;
     font-size: 11px;
     font-weight: 600;
     border: 1px solid var(--red-ui-secondary-border-color, #cccccc);
@@ -601,6 +606,69 @@
       d2AuthDescription: "NR Connect User (msg._client.user)",
     };
 
+    const PLUGIN_I18N_NS = "@nr-connect/node-red/nr-connect:";
+
+    function formatI18nFallback(template, params) {
+      if (typeof template !== "string" || !params) return template;
+      return template.replace(/__([a-zA-Z0-9_]+)__/g, function (match, name) {
+        return Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match;
+      });
+    }
+
+    function tr(key, fallback, params) {
+      const fullKey = PLUGIN_I18N_NS + key;
+      if (RED && typeof RED._ === "function") {
+        const translated = RED._(fullKey, params);
+        if (
+          typeof translated === "string" &&
+          translated &&
+          translated !== fullKey &&
+          translated !== key
+        ) {
+          return formatI18nFallback(translated, params);
+        }
+      }
+      return formatI18nFallback(fallback, params);
+    }
+
+    function ts(key, params) {
+      const fallback = Object.prototype.hasOwnProperty.call(STRINGS, key)
+        ? STRINGS[key]
+        : key;
+      return tr("sidebar." + key, fallback, params);
+    }
+
+    function teCode(errorCode, fallbackMsg) {
+      if (typeof errorCode === "string" && errorCode) {
+        const key = "errors." + errorCode;
+        const fullKey = PLUGIN_I18N_NS + key;
+        if (RED && typeof RED._ === "function") {
+          const translated = RED._(fullKey);
+          if (
+            typeof translated === "string" &&
+            translated &&
+            translated !== fullKey &&
+            translated !== key
+          ) {
+            return translated;
+          }
+        }
+      }
+      return fallbackMsg || ts("genericError");
+    }
+
+    function resolveUiLocale() {
+      const nrLang =
+        RED && RED.i18n && typeof RED.i18n.lang === "string" && RED.i18n.lang.trim()
+          ? RED.i18n.lang.trim()
+          : "";
+      const navLang =
+        typeof navigator !== "undefined" && typeof navigator.language === "string"
+          ? navigator.language
+          : "";
+      return nrLang || navLang || "en";
+    }
+
     function safeHttpUrl(raw) {
       if (typeof raw !== "string" || !raw.trim()) return null;
       try {
@@ -663,18 +731,24 @@
       }
     }
 
-    const rtf =
-      typeof Intl !== "undefined" && typeof Intl.RelativeTimeFormat === "function"
-        ? new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" })
-        : null;
+    function getRelativeTimeFormatter() {
+      if (typeof Intl === "undefined" || typeof Intl.RelativeTimeFormat !== "function") {
+        return null;
+      }
+      try {
+        return new Intl.RelativeTimeFormat(resolveUiLocale(), { numeric: "auto", style: "short" });
+      } catch {
+        return new Intl.RelativeTimeFormat("en", { numeric: "auto", style: "short" });
+      }
+    }
 
     function formatRelativeCheckIn(isoString) {
-      if (!isoString) return STRINGS.checkInNever;
+      if (!isoString) return ts("checkInNever");
       const ms = Date.parse(isoString);
-      if (!Number.isFinite(ms)) return STRINGS.checkInNever;
+      if (!Number.isFinite(ms)) return ts("checkInNever");
 
       const diffSec = Math.max(0, Math.floor((Date.now() - ms) / 1000));
-      if (diffSec < 5) return STRINGS.checkInJustNow;
+      if (diffSec < 5) return ts("checkInJustNow");
 
       let value = -diffSec;
       let unit = "second";
@@ -689,12 +763,19 @@
         unit = "minute";
       }
 
+      const rtf = getRelativeTimeFormatter();
       if (rtf) {
-        return STRINGS.checkInLabelPrefix + rtf.format(value, unit);
+        return ts("checkInLabelPrefix") + rtf.format(value, unit);
       }
       const abs = Math.abs(value);
       const shortUnit = unit === "second" ? "s" : unit === "minute" ? "m" : unit === "hour" ? "h" : "d";
-      return STRINGS.checkInLabelPrefix + abs + " " + shortUnit + " ago";
+      return (
+        ts("checkInLabelPrefix") +
+        tr("sidebar.relativeAgoFallback", "__count__ __unit__ ago", {
+          count: abs,
+          unit: shortUnit,
+        })
+      );
     }
 
     function getStatusPresentation(status) {
@@ -702,7 +783,7 @@
         return {
           tone: "neutral",
           icon: "fa-circle-o",
-          text: STRINGS.statusNotConnected,
+          text: ts("statusNotConnected"),
           showPasteNewCode: false,
         };
       }
@@ -714,7 +795,7 @@
         return {
           tone: "error",
           icon: "fa-exclamation-circle",
-          text: STRINGS.statusInvalid,
+          text: ts("statusInvalid"),
           showPasteNewCode: !status.managedByEnv,
         };
       }
@@ -722,7 +803,7 @@
         return {
           tone: "error",
           icon: "fa-exclamation-triangle",
-          text: STRINGS.statusUnreachable,
+          text: ts("statusUnreachable"),
           showPasteNewCode: false,
         };
       }
@@ -730,7 +811,7 @@
         return {
           tone: "error",
           icon: "fa-exclamation-circle",
-          text: STRINGS.statusFailed,
+          text: ts("statusFailed"),
           showPasteNewCode: false,
         };
       }
@@ -738,7 +819,7 @@
         return {
           tone: "warning",
           icon: "fa-refresh fa-spin",
-          text: STRINGS.statusReconnecting,
+          text: ts("statusReconnecting"),
           showPasteNewCode: false,
         };
       }
@@ -746,14 +827,14 @@
         return {
           tone: "warning",
           icon: "fa-circle-o-notch fa-spin",
-          text: STRINGS.statusConnecting,
+          text: ts("statusConnecting"),
           showPasteNewCode: false,
         };
       }
       return {
         tone: "success",
         icon: "fa-check-circle",
-        text: STRINGS.statusConnected,
+        text: ts("statusConnected"),
         showPasteNewCode: false,
       };
     }
@@ -816,7 +897,7 @@
         fixed: true,
         buttons: [
           {
-            text: STRINGS.confirmCancel,
+            text: ts("confirmCancel"),
             click: function () {
               notification.close();
             },
@@ -917,7 +998,10 @@
           if (typeof connectorInfo.error === "string" && connectorInfo.error) {
             clearConnectorUpdateRecovery();
             state.updatingConnector = false;
-            RED.notify(connectorInfo.error, "error");
+            RED.notify(
+              teCode(connectorInfo.errorCode, connectorInfo.error),
+              "error"
+            );
             return;
           }
 
@@ -929,9 +1013,9 @@
           clearConnectorUpdateRecovery();
           state.updatingConnector = false;
           if (versionUpdated) {
-            RED.notify(STRINGS.connectorUpdatedToast, "success");
+            RED.notify(ts("connectorUpdatedToast"), "success");
           } else {
-            RED.notify(STRINGS.connectorUpdateFailedToast, "error");
+            RED.notify(ts("connectorUpdateFailedToast"), "error");
           }
         }
 
@@ -998,7 +1082,7 @@
             });
             triggerBlobDownload(blob, (qrData.filenameBase || "instance-qr") + ".svg");
           } catch {
-            RED.notify(STRINGS.qrDownloadFailedToast, "error");
+            RED.notify(ts("qrDownloadFailedToast"), "error");
           }
         }
 
@@ -1023,7 +1107,7 @@
                 canvas.toBlob(function (pngBlob) {
                   URL.revokeObjectURL(svgUrl);
                   if (!pngBlob) {
-                    RED.notify(STRINGS.qrDownloadFailedToast, "error");
+                    RED.notify(ts("qrDownloadFailedToast"), "error");
                     return;
                   }
                   triggerBlobDownload(
@@ -1033,16 +1117,16 @@
                 }, "image/png");
               } catch {
                 URL.revokeObjectURL(svgUrl);
-                RED.notify(STRINGS.qrDownloadFailedToast, "error");
+                RED.notify(ts("qrDownloadFailedToast"), "error");
               }
             };
             img.onerror = function () {
               URL.revokeObjectURL(svgUrl);
-              RED.notify(STRINGS.qrDownloadFailedToast, "error");
+              RED.notify(ts("qrDownloadFailedToast"), "error");
             };
             img.src = svgUrl;
           } catch {
-            RED.notify(STRINGS.qrDownloadFailedToast, "error");
+            RED.notify(ts("qrDownloadFailedToast"), "error");
           }
         }
 
@@ -1073,11 +1157,21 @@
               };
               render();
             })
-            .fail(function () {
+            .fail(function (xhr) {
               if (seq !== state.qrRequestSeq) return;
               state.qrLoading = false;
               state.qrData = null;
-              state.qrError = STRINGS.qrLoadFailed;
+              const serverError =
+                xhr && xhr.responseJSON && typeof xhr.responseJSON.error === "string"
+                  ? xhr.responseJSON.error
+                  : null;
+              const serverCode =
+                xhr && xhr.responseJSON && typeof xhr.responseJSON.errorCode === "string"
+                  ? xhr.responseJSON.errorCode
+                  : null;
+              state.qrError = serverCode
+                ? teCode(serverCode, serverError || ts("qrLoadFailed"))
+                : ts("qrLoadFailed");
               render();
             });
         }
@@ -1105,23 +1199,23 @@
           $formView = $("<div>", { class: "nrc-card", id: "nrc-code-form-card" });
           $formEnvBanner = $("<div>", { class: "nrc-env-banner", hidden: true });
           $("<i>", { class: "fa fa-info-circle", "aria-hidden": "true" }).appendTo($formEnvBanner);
-          $("<span>").text(STRINGS.envNote).appendTo($formEnvBanner);
+          $("<span>").text(ts("envNote")).appendTo($formEnvBanner);
           $formEnvBanner.appendTo($formView);
 
-          $("<p>", { class: "nrc-muted" }).text(STRINGS.notConnectedExplainer).appendTo($formView);
+          $("<p>", { class: "nrc-muted" }).text(ts("notConnectedExplainer")).appendTo($formView);
 
           const $form = $("<form>", { novalidate: "novalidate", class: "nrc-field" });
           $("<label>", { class: "nrc-label", for: "nrc-code-input" })
-            .text(STRINGS.codeLabel)
+            .text(ts("codeLabel"))
             .appendTo($form);
           $("<p>", { id: "nrc-code-hint", class: "nrc-muted" })
-            .text(STRINGS.codeHint)
+            .text(ts("codeHint"))
             .appendTo($form);
 
           $formInput = $("<textarea>", {
             id: "nrc-code-input",
             class: "nrc-textarea",
-            placeholder: STRINGS.codePlaceholder,
+            placeholder: ts("codePlaceholder"),
             autocorrect: "off",
             autocapitalize: "none",
             spellcheck: "false",
@@ -1151,7 +1245,7 @@
             class: "red-ui-button",
             hidden: true,
           })
-            .text(STRINGS.useDifferentCancel)
+            .text(ts("useDifferentCancel"))
             .appendTo($btnRow);
 
           $formInput.on("input", function () {
@@ -1177,7 +1271,7 @@
             const trimmed = String($formInput.val() || "").trim();
             state.draftCode = $formInput.val();
             if (!trimmed) {
-              state.formError = STRINGS.codeRequiredError;
+              state.formError = ts("codeRequiredError");
               updateFormState();
               $formInput.trigger("focus");
               return;
@@ -1207,7 +1301,11 @@
                   xhr && xhr.responseJSON && typeof xhr.responseJSON.error === "string"
                     ? xhr.responseJSON.error
                     : null;
-                state.formError = serverMsg || STRINGS.genericError;
+                const serverCode =
+                  xhr && xhr.responseJSON && typeof xhr.responseJSON.errorCode === "string"
+                    ? xhr.responseJSON.errorCode
+                    : null;
+                state.formError = teCode(serverCode, serverMsg || ts("genericError"));
                 updateFormState();
                 $formInput.trigger("focus");
               });
@@ -1218,17 +1316,17 @@
           const $formFooter = $("<div>", { class: "nrc-footer" }).appendTo($formView);
           const $formLinks = $("<div>", { class: "nrc-footer-links" }).appendTo($formFooter);
 
-          appendExternalLink($formLinks, QUICKSTART_DOCS_URL, STRINGS.setupGuideLink);
-          appendExternalLink($formLinks, buildSupportUrl(null), STRINGS.supportLink);
-          appendExternalLink($formLinks, COMMUNITY_ISSUES_URL, STRINGS.reportIssueLink);
-          appendExternalLink($formLinks, STATUS_URL, STRINGS.statusLink);
+          appendExternalLink($formLinks, QUICKSTART_DOCS_URL, ts("setupGuideLink"));
+          appendExternalLink($formLinks, buildSupportUrl(null), ts("supportLink"));
+          appendExternalLink($formLinks, COMMUNITY_ISSUES_URL, ts("reportIssueLink"));
+          appendExternalLink($formLinks, STATUS_URL, ts("statusLink"));
 
           $("<button>", {
             type: "button",
             id: "nrc-form-copy-diagnostics-btn",
             class: "nrc-link-btn",
           })
-            .text(STRINGS.copyDiagnosticsBtn)
+            .text(ts("copyDiagnosticsBtn"))
             .on("click", handleCopyDiagnosticsClick)
             .appendTo($formLinks);
 
@@ -1258,20 +1356,20 @@
           $formSubmitBtn.prop("disabled", state.connecting || envManaged).empty();
           if (state.connecting) {
             $("<i>", { class: "fa fa-spinner fa-spin", "aria-hidden": "true" }).appendTo($formSubmitBtn);
-            $("<span>").text(STRINGS.connectingBtn).appendTo($formSubmitBtn);
+            $("<span>").text(ts("connectingBtn")).appendTo($formSubmitBtn);
           } else {
-            $formSubmitBtn.text(STRINGS.connectBtn);
+            $formSubmitBtn.text(ts("connectBtn"));
           }
         }
 
         function openReplaceCodeFlow() {
           if (state.status.managedByEnv || state.disconnecting) return;
-          const lockoutWarning = isSelfLockoutRisk(state.status) ? STRINGS.confirmSelfLockoutWarning : "";
+          const lockoutWarning = isSelfLockoutRisk(state.status) ? ts("confirmSelfLockoutWarning") : "";
           confirmWithNotify({
-            title: STRINGS.confirmReplaceTitle,
-            body: STRINGS.confirmReplaceBody,
+            title: ts("confirmReplaceTitle"),
+            body: ts("confirmReplaceBody"),
             lockoutWarning: lockoutWarning,
-            proceedLabel: STRINGS.confirmReplaceProceed,
+            proceedLabel: ts("confirmReplaceProceed"),
             onConfirm: function () {
               state.mode = "replace";
               state.formError = null;
@@ -1295,17 +1393,16 @@
             .done(function (data) {
               state.checkingIn = false;
               if (data && data.checkIn && data.checkIn.state === "unreachable") {
-                RED.notify(STRINGS.checkInFailedToast, "error");
+                RED.notify(ts("checkInFailedToast"), "error");
               }
               applyStatus(data);
             })
             .fail(function (xhr) {
               state.checkingIn = false;
-              const msg =
-                xhr && xhr.responseJSON && typeof xhr.responseJSON.error === "string"
-                  ? xhr.responseJSON.error
-                  : STRINGS.checkInFailedToast;
-              RED.notify(msg, "error");
+              const json = xhr && xhr.responseJSON ? xhr.responseJSON : null;
+              const code = json && typeof json.errorCode === "string" ? json.errorCode : null;
+              const rawMsg = json && typeof json.error === "string" ? json.error : null;
+              RED.notify(teCode(code, rawMsg || ts("checkInFailedToast")), "error");
               render();
             });
         }
@@ -1325,7 +1422,7 @@
             if (recovery.attempts >= 20) {
               clearConnectorUpdateRecovery();
               state.updatingConnector = false;
-              RED.notify(STRINGS.connectorUpdateFailedToast, "error");
+              RED.notify(ts("connectorUpdateFailedToast"), "error");
               render();
               return;
             }
@@ -1382,14 +1479,15 @@
             .done(function (data) {
               clearConnectorUpdateRecovery();
               state.updatingConnector = false;
-              RED.notify(STRINGS.connectorUpdatedToast, "success");
+              RED.notify(ts("connectorUpdatedToast"), "success");
               applyStatus(data);
             })
             .fail(function (xhr) {
+              const json = xhr && xhr.responseJSON ? xhr.responseJSON : null;
+              const serverCode =
+                json && typeof json.errorCode === "string" ? json.errorCode : null;
               const serverError =
-                xhr && xhr.responseJSON && typeof xhr.responseJSON.error === "string"
-                  ? xhr.responseJSON.error
-                  : null;
+                json && typeof json.error === "string" ? json.error : null;
               const httpStatus = xhr && typeof xhr.status === "number" ? xhr.status : 0;
               const isTransportDrop =
                 !serverError &&
@@ -1407,7 +1505,7 @@
 
               clearConnectorUpdateRecovery();
               state.updatingConnector = false;
-              RED.notify(serverError || STRINGS.connectorUpdateFailedToast, "error");
+              RED.notify(teCode(serverCode, serverError || ts("connectorUpdateFailedToast")), "error");
               render();
             });
         }
@@ -1422,25 +1520,25 @@
               const formatted = "```json\n" + JSON.stringify(diag, null, 2) + "\n```";
               copyTextToClipboard(formatted).then(function (ok) {
                 if (ok) {
-                  RED.notify(STRINGS.copiedDiagnosticsToast, "success");
+                  RED.notify(ts("copiedDiagnosticsToast"), "success");
                 } else {
-                  RED.notify(STRINGS.copyDiagnosticsFailedToast, "error");
+                  RED.notify(ts("copyDiagnosticsFailedToast"), "error");
                 }
               });
             })
             .fail(function () {
-              RED.notify(STRINGS.copyDiagnosticsFailedToast, "error");
+              RED.notify(ts("copyDiagnosticsFailedToast"), "error");
             });
         }
 
         function handleDisconnectClick() {
           if (state.status.managedByEnv || state.disconnecting) return;
-          const lockoutWarning = isSelfLockoutRisk(state.status) ? STRINGS.confirmSelfLockoutWarning : "";
+          const lockoutWarning = isSelfLockoutRisk(state.status) ? ts("confirmSelfLockoutWarning") : "";
           confirmWithNotify({
-            title: STRINGS.confirmDisconnectTitle,
-            body: STRINGS.confirmDisconnectBody,
+            title: ts("confirmDisconnectTitle"),
+            body: ts("confirmDisconnectBody"),
             lockoutWarning: lockoutWarning,
-            proceedLabel: STRINGS.confirmDisconnectProceed,
+            proceedLabel: ts("confirmDisconnectProceed"),
             onConfirm: function () {
               state.disconnecting = true;
               render();
@@ -1455,16 +1553,15 @@
                   state.mode = "auto";
                   state.draftCode = "";
                   state.formError = null;
-                  RED.notify(STRINGS.disconnectedToast, "success");
+                  RED.notify(ts("disconnectedToast"), "success");
                   applyStatus(data);
                 })
                 .fail(function (xhr) {
                   state.disconnecting = false;
-                  const msg =
-                    xhr && xhr.responseJSON && typeof xhr.responseJSON.error === "string"
-                      ? xhr.responseJSON.error
-                      : STRINGS.genericError;
-                  RED.notify(msg, "error");
+                  const json = xhr && xhr.responseJSON ? xhr.responseJSON : null;
+                  const code = json && typeof json.errorCode === "string" ? json.errorCode : null;
+                  const rawMsg = json && typeof json.error === "string" ? json.error : null;
+                  RED.notify(teCode(code, rawMsg || ts("genericError")), "error");
                   render();
                 });
             },
@@ -1481,7 +1578,7 @@
           if (s.managedByEnv) {
             const $env = $("<div>", { class: "nrc-env-banner" });
             $("<i>", { class: "fa fa-info-circle", "aria-hidden": "true" }).appendTo($env);
-            $("<span>").text(STRINGS.envNote).appendTo($env);
+            $("<span>").text(ts("envNote")).appendTo($env);
             $env.appendTo($root);
           }
 
@@ -1508,7 +1605,7 @@
             type: "button",
             id: "nrc-checkin-btn",
             class: "red-ui-button nrc-btn-icon",
-            "aria-label": STRINGS.checkInNowTooltip,
+            "aria-label": ts("checkInNowTooltip"),
           }).appendTo($statusRow);
           $checkInBtn.prop("disabled", state.checkingIn);
           $("<i>", {
@@ -1516,7 +1613,7 @@
             "aria-hidden": "true",
           }).appendTo($checkInBtn);
           if (RED.popover && typeof RED.popover.tooltip === "function") {
-            RED.popover.tooltip($checkInBtn, STRINGS.checkInNowTooltip);
+            RED.popover.tooltip($checkInBtn, ts("checkInNowTooltip"));
           }
           $checkInBtn.on("click", handleCheckInClick);
 
@@ -1526,7 +1623,7 @@
               id: "nrc-paste-new-code-btn",
               class: "nrc-link-btn",
             })
-              .text(STRINGS.pasteNewCodeLink)
+              .text(ts("pasteNewCodeLink"))
               .on("click", openReplaceCodeFlow)
               .appendTo($statusCard);
           }
@@ -1538,7 +1635,7 @@
 
           if (instanceName || publicUrl) {
             const $addrCard = $("<div>", { class: "nrc-card" }).appendTo($root);
-            $("<p>", { class: "nrc-section-label" }).text(STRINGS.addressHeading).appendTo($addrCard);
+            $("<p>", { class: "nrc-section-label" }).text(ts("addressHeading")).appendTo($addrCard);
             if (instanceName) {
               $("<p>", { class: "nrc-instance-name" }).text(instanceName).appendTo($addrCard);
             }
@@ -1556,7 +1653,7 @@
                 class: "fa fa-clipboard",
                 "aria-hidden": "true",
               }).appendTo($copyBtn);
-              $("<span>").text(STRINGS.copyBtn).appendTo($copyBtn);
+              $("<span>").text(ts("copyBtn")).appendTo($copyBtn);
 
               const $copyStatus = $("<span>", {
                 id: "nrc-copy-status",
@@ -1577,12 +1674,12 @@
                     $copyIcon.attr("class", "fa fa-check");
                     $copyStatus
                       .attr("class", "nrc-copy-status is-visible")
-                      .text(STRINGS.copiedFeedback + suffix);
-                    $copyBtn.attr("aria-label", STRINGS.copiedAnnouncement);
+                      .text(ts("copiedFeedback") + suffix);
+                    $copyBtn.attr("aria-label", ts("copiedAnnouncement"));
                   } else {
                     $copyStatus
                       .attr("class", "nrc-copy-status is-visible is-error")
-                      .text(STRINGS.copyFailedAnnouncement + suffix);
+                      .text(ts("copyFailedAnnouncement") + suffix);
                   }
 
                   state.copyResetTimer = setTimeout(function () {
@@ -1600,7 +1697,7 @@
                 target: "_blank",
                 rel: "noopener noreferrer",
               }).appendTo($addrActions);
-              $("<span>").text(STRINGS.openBtn).appendTo($openLink);
+              $("<span>").text(ts("openBtn")).appendTo($openLink);
               $("<i>", { class: "fa fa-external-link", "aria-hidden": "true" }).appendTo($openLink);
 
               const $qrBtn = $("<button>", {
@@ -1611,7 +1708,7 @@
                 "aria-controls": "nrc-qr-panel",
               }).appendTo($addrActions);
               $("<i>", { class: "fa fa-qrcode", "aria-hidden": "true" }).appendTo($qrBtn);
-              $("<span>").text(STRINGS.qrBtn).appendTo($qrBtn);
+              $("<span>").text(ts("qrBtn")).appendTo($qrBtn);
               $qrBtn.on("click", function () {
                 state.qrOpen = !state.qrOpen;
                 if (
@@ -1635,19 +1732,22 @@
                   const $select = $("<select>", {
                     id: "nrc-qr-target",
                     class: "nrc-qr-select",
-                    "aria-label": "QR code destination",
+                    "aria-label": ts("qrDestinationAria"),
                   }).appendTo($qrPanel);
                   $("<option>", { value: "" })
-                    .text(STRINGS.qrTargetHome)
+                    .text(ts("qrTargetHome"))
                     .appendTo($select);
                   qrPages.forEach(function (page) {
                     const rawP = typeof page.path === "string" ? page.path.trim() : "/";
                     const cleanP = rawP.charAt(0) === "/" ? rawP : "/" + rawP;
                     const targetPath = buildDashboardPagePath(page.path);
-                    const label =
+                    const pageLabel =
                       typeof page.name === "string" && page.name.trim()
-                        ? "Dashboard: " + page.name.trim()
-                        : "Dashboard: " + cleanP;
+                        ? page.name.trim()
+                        : cleanP;
+                    const label = tr("sidebar.qrDashboardPrefix", "Dashboard: __name__", {
+                      name: pageLabel,
+                    });
                     $("<option>", { value: targetPath }).text(label).appendTo($select);
                   });
                   $select.val(state.qrTargetPath);
@@ -1658,7 +1758,7 @@
                 }
 
                 if (state.qrLoading) {
-                  $("<p>", { class: "nrc-muted" }).text(STRINGS.qrLoading).appendTo($qrPanel);
+                  $("<p>", { class: "nrc-muted" }).text(ts("qrLoading")).appendTo($qrPanel);
                 } else if (state.qrError) {
                   $("<p>", { class: "nrc-field-error", role: "alert" })
                     .text(state.qrError)
@@ -1669,14 +1769,14 @@
                     id: "nrc-qr-image",
                     class: "nrc-qr-img",
                     src: "data:image/svg+xml;charset=utf-8," + encodeURIComponent(state.qrData.svg),
-                    alt: state.qrData.title || "Instance QR code",
+                    alt: state.qrData.title || ts("qrAltFallback"),
                   }).appendTo($frame);
 
                   $("<p>", { class: "nrc-qr-caption" })
                     .text(
                       (state.qrData.url || publicUrl).replace(/^https?:\/\//i, "") +
                         " · " +
-                        STRINGS.qrScanHint
+                        ts("qrScanHint")
                     )
                     .appendTo($qrPanel);
 
@@ -1687,7 +1787,7 @@
                     class: "red-ui-button",
                   }).appendTo($qrActions);
                   $("<i>", { class: "fa fa-download", "aria-hidden": "true" }).appendTo($pngBtn);
-                  $("<span>").text(STRINGS.qrDownloadPngBtn).appendTo($pngBtn);
+                  $("<span>").text(ts("qrDownloadPngBtn")).appendTo($pngBtn);
                   $pngBtn.on("click", function () {
                     downloadQrPng(state.qrData);
                   });
@@ -1698,7 +1798,7 @@
                     class: "red-ui-button",
                   }).appendTo($qrActions);
                   $("<i>", { class: "fa fa-download", "aria-hidden": "true" }).appendTo($svgBtn);
-                  $("<span>").text(STRINGS.qrDownloadSvgBtn).appendTo($svgBtn);
+                  $("<span>").text(ts("qrDownloadSvgBtn")).appendTo($svgBtn);
                   $svgBtn.on("click", function () {
                     downloadQrSvg(state.qrData);
                   });
@@ -1710,7 +1810,7 @@
           // 3. Require secure access (read-only) + link to portal settings
           const $secureCard = $("<div>", { class: "nrc-card" }).appendTo($root);
           const $secureHeader = $("<div>", { class: "nrc-row-between" }).appendTo($secureCard);
-          $("<p>", { class: "nrc-section-label" }).text(STRINGS.secureAccessHeading).appendTo($secureHeader);
+          $("<p>", { class: "nrc-section-label" }).text(ts("secureAccessHeading")).appendTo($secureHeader);
 
           const secureOnly = Boolean(s.requireSecureAccess);
           const $secureBadge = $("<span>", {
@@ -1720,7 +1820,7 @@
             class: "fa " + (secureOnly ? "fa-lock" : "fa-unlock-alt"),
             "aria-hidden": "true",
           }).appendTo($secureBadge);
-          $("<span>").text(secureOnly ? STRINGS.secureAccessOn : STRINGS.secureAccessOff).appendTo($secureBadge);
+          $("<span>").text(secureOnly ? ts("secureAccessOn") : ts("secureAccessOff")).appendTo($secureBadge);
 
           const settingsUrl = buildSettingsUrl(s);
           if (settingsUrl) {
@@ -1730,17 +1830,17 @@
               target: "_blank",
               rel: "noopener noreferrer",
             })
-              .text(STRINGS.secureAccessChangeLink)
+              .text(ts("secureAccessChangeLink"))
               .appendTo($secureCard);
           }
 
           // 4. Dashboard pages list + sharing hint
           const $pagesCard = $("<div>", { class: "nrc-card" }).appendTo($root);
-          $("<p>", { class: "nrc-section-label" }).text(STRINGS.pagesHeading).appendTo($pagesCard);
+          $("<p>", { class: "nrc-section-label" }).text(ts("pagesHeading")).appendTo($pagesCard);
 
           const pages = Array.isArray(s.pages) ? s.pages : [];
           if (pages.length === 0) {
-            $("<p>", { class: "nrc-muted" }).text(STRINGS.pagesEmpty).appendTo($pagesCard);
+            $("<p>", { class: "nrc-muted" }).text(ts("pagesEmpty")).appendTo($pagesCard);
           } else {
             const $list = $("<ul>", { class: "nrc-page-list" }).appendTo($pagesCard);
             pages.forEach(function (page) {
@@ -1766,7 +1866,7 @@
             });
           }
 
-          $("<p>", { class: "nrc-muted" }).text(STRINGS.pagesHint).appendTo($pagesCard);
+          $("<p>", { class: "nrc-muted" }).text(ts("pagesHint")).appendTo($pagesCard);
 
           // 5. Versions & updates card
           const versions = s.versions || {};
@@ -1785,7 +1885,7 @@
               "aria-hidden": "true",
             }).appendTo($tag);
             $("<span>")
-              .text(isReq ? STRINGS.updateRequiredTag : STRINGS.updateAvailableTag)
+              .text(isReq ? ts("updateRequiredTag") : ts("updateAvailableTag"))
               .appendTo($tag);
           }
 
@@ -1795,34 +1895,42 @@
             const latest = typeof info.latest === "string" ? info.latest.trim().replace(/^v/i, "") : "";
             if (info.required) {
               if (min && latest && min !== latest) {
-                return "Requires v" + min + " or newer (latest v" + latest + "). ";
+                return tr(
+                  "sidebar.updateRequiresMinAndLatest",
+                  "Requires v__min__ or newer (latest v__latest__). ",
+                  { min: min, latest: latest }
+                );
               }
               if (min || latest) {
-                return "Requires v" + (min || latest) + " or newer. ";
+                return tr("sidebar.updateRequiresMin", "Requires v__min__ or newer. ", {
+                  min: min || latest,
+                });
               }
               return "";
             }
             if (info.available && latest) {
-              return "v" + latest + " available. ";
+              return tr("sidebar.updateVersionAvailable", "v__latest__ available. ", {
+                latest: latest,
+              });
             }
             return "";
           }
 
           if (versions.plugin || versions.connector || connectorInfo.available || connectorInfo.required) {
             const $verCard = $("<div>", { class: "nrc-card", id: "nrc-versions-card" }).appendTo($root);
-            $("<p>", { class: "nrc-section-label" }).text(STRINGS.versionsHeading).appendTo($verCard);
+            $("<p>", { class: "nrc-section-label" }).text(ts("versionsHeading")).appendTo($verCard);
 
             if (versions.plugin) {
               const $pRow = $("<div>", { class: "nrc-version-row" }).appendTo($verCard);
-              $("<span>", { class: "nrc-muted" }).text(STRINGS.pluginVersionLabel).appendTo($pRow);
+              $("<span>", { class: "nrc-muted" }).text(ts("pluginVersionLabel")).appendTo($pRow);
               const $pMeta = $("<span>", { class: "nrc-version-meta" }).appendTo($pRow);
               $("<span>", { class: "nrc-version-code" }).text("v" + versions.plugin).appendTo($pMeta);
               appendUpdateTag($pMeta, pluginInfo);
 
               if (pluginInfo.available || pluginInfo.required) {
                 const guide = s.managedByEnv
-                  ? STRINGS.pluginUpdateGuideEnv
-                  : STRINGS.pluginUpdateGuidePalette;
+                  ? ts("pluginUpdateGuideEnv")
+                  : ts("pluginUpdateGuidePalette");
                 $("<p>", { class: "nrc-muted" })
                   .text(formatUpdateTargetPrefix(pluginInfo) + guide)
                   .appendTo($verCard);
@@ -1831,7 +1939,7 @@
 
             if (versions.connector || connectorInfo.available || connectorInfo.required) {
               const $cRow = $("<div>", { class: "nrc-version-row" }).appendTo($verCard);
-              $("<span>", { class: "nrc-muted" }).text(STRINGS.connectorVersionLabel).appendTo($cRow);
+              $("<span>", { class: "nrc-muted" }).text(ts("connectorVersionLabel")).appendTo($cRow);
               const $cMeta = $("<span>", { class: "nrc-version-meta" }).appendTo($cRow);
               if (versions.connector) {
                 $("<span>", { class: "nrc-version-code" })
@@ -1840,7 +1948,7 @@
               }
               if (versions.connectorSource === "system") {
                 $("<span>", { class: "nrc-tag" })
-                  .text(STRINGS.connectorSourceSystem)
+                  .text(ts("connectorSourceSystem"))
                   .appendTo($cMeta);
               }
               appendUpdateTag($cMeta, connectorInfo);
@@ -1866,11 +1974,11 @@
                   .appendTo($cActions);
                 if (connectorUpdating) {
                   $("<i>", { class: "fa fa-spinner fa-spin", "aria-hidden": "true" }).appendTo($updBtn);
-                  $("<span>").text(STRINGS.connectorUpdatingBtn).appendTo($updBtn);
+                  $("<span>").text(ts("connectorUpdatingBtn")).appendTo($updBtn);
                 } else {
                   const targetLabel = connectorInfo.latest
-                    ? STRINGS.connectorUpdateBtn + " (v" + connectorInfo.latest + ")"
-                    : STRINGS.connectorUpdateBtn;
+                    ? ts("connectorUpdateBtn") + " (v" + connectorInfo.latest + ")"
+                    : ts("connectorUpdateBtn");
                   $updBtn.text(targetLabel);
                 }
               } else if (
@@ -1878,8 +1986,8 @@
                 (connectorInfo.available || connectorInfo.required)
               ) {
                 const sysNote = connectorInfo.required
-                  ? STRINGS.connectorSystemUpdateRequiredNote
-                  : STRINGS.connectorSystemUpdateAvailableNote;
+                  ? ts("connectorSystemUpdateRequiredNote")
+                  : ts("connectorSystemUpdateAvailableNote");
                 $("<p>", { class: "nrc-muted" })
                   .text(formatUpdateTargetPrefix(connectorInfo) + sysNote)
                   .appendTo($verCard);
@@ -1887,7 +1995,7 @@
 
               if (connectorInfo.error) {
                 $("<p>", { class: "nrc-field-error", role: "alert" })
-                  .text(connectorInfo.error)
+                  .text(teCode(connectorInfo.errorCode, connectorInfo.error))
                   .appendTo($verCard);
               }
             }
@@ -1900,19 +2008,19 @@
           const $links = $("<div>", { class: "nrc-footer-links" }).appendTo($footer);
 
           if (manageUrl) {
-            appendExternalLink($links, manageUrl, STRINGS.manageLink);
+            appendExternalLink($links, manageUrl, ts("manageLink"));
           }
 
-          appendExternalLink($links, supportUrl, STRINGS.supportLink);
-          appendExternalLink($links, COMMUNITY_ISSUES_URL, STRINGS.reportIssueLink);
-          appendExternalLink($links, STATUS_URL, STRINGS.statusLink);
+          appendExternalLink($links, supportUrl, ts("supportLink"));
+          appendExternalLink($links, COMMUNITY_ISSUES_URL, ts("reportIssueLink"));
+          appendExternalLink($links, STATUS_URL, ts("statusLink"));
 
           $("<button>", {
             type: "button",
             id: "nrc-copy-diagnostics-btn",
             class: "nrc-link-btn",
           })
-            .text(STRINGS.copyDiagnosticsBtn)
+            .text(ts("copyDiagnosticsBtn"))
             .on("click", handleCopyDiagnosticsClick)
             .appendTo($links);
 
@@ -1922,7 +2030,7 @@
               id: "nrc-replace-btn",
               class: "nrc-link-btn",
             })
-              .text(STRINGS.useDifferentCodeBtn)
+              .text(ts("useDifferentCodeBtn"))
               .on("click", openReplaceCodeFlow)
               .appendTo($links);
 
@@ -1933,7 +2041,7 @@
               class: "red-ui-button nrc-btn-danger",
             })
               .prop("disabled", state.disconnecting)
-              .text(state.disconnecting ? STRINGS.disconnectingBtn : STRINGS.disconnectBtn)
+              .text(state.disconnecting ? ts("disconnectingBtn") : ts("disconnectBtn"))
               .on("click", handleDisconnectClick)
               .appendTo($disconnectRow);
           }
@@ -1944,7 +2052,7 @@
         function render() {
           if (!state.loaded) {
             $container.empty();
-            $("<p>", { class: "nrc-muted" }).text(STRINGS.loadingText).appendTo($container);
+            $("<p>", { class: "nrc-muted" }).text(ts("loadingText")).appendTo($container);
             currentViewKind = "loading";
             return;
           }
@@ -1991,8 +2099,8 @@
 
         RED.sidebar.addTab({
           id: "nr-connect",
-          label: STRINGS.tabLabel,
-          name: STRINGS.tabLabel,
+          label: ts("tabLabel"),
+          name: ts("tabLabel"),
           iconClass: "fa nrc-sidebar-icon",
           content: $container,
         });
@@ -2033,7 +2141,7 @@
     RED.plugins.registerPlugin("nr-connect-d2-auth", {
       type: "node-red-dashboard-2",
       auth: true,
-      description: STRINGS.d2AuthDescription,
+      description: ts("d2AuthDescription"),
     });
   })();
 </script>

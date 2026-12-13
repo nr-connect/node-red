@@ -1,0 +1,28 @@
+{
+  "label": {
+    "name": "Name",
+    "placement": "Platzierung",
+    "group": "Gruppe",
+    "ui": "UI",
+    "size": "Größe",
+    "showEmail": "E-Mail anzeigen",
+    "showRole": "Rolle anzeigen",
+    "showSignOut": "Abmelde-Schaltfläche anzeigen",
+    "showPushToggle": "Schalter für Push-Mitteilungen einbinden",
+    "pushLabel": "Push-Beschriftung",
+    "showPushStatus": "Hilfetext für Push-Status anzeigen",
+    "autoSyncPush": "Vorhandenes Browser-Push-Abo automatisch synchronisieren"
+  },
+  "placeholder": {
+    "name": "Name",
+    "pushLabel": "Push-Mitteilungen"
+  },
+  "placement": {
+    "group": "In Gruppe",
+    "appbar": "App-Leiste (oben rechts)"
+  },
+  "errors": {
+    "missingUiBase": "Kein Dashboard 2.0 ui-base für die Platzierung in der App-Leiste konfiguriert",
+    "missingGroup": "Keine Dashboard 2.0-Gruppe konfiguriert"
+  }
+}

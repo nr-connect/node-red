@@ -1,0 +1,28 @@
+{
+  "label": {
+    "name": "Name",
+    "placement": "Placement",
+    "group": "Group",
+    "ui": "UI",
+    "size": "Size",
+    "showEmail": "Show email",
+    "showRole": "Show role",
+    "showSignOut": "Show sign-out button",
+    "showPushToggle": "Include push notifications switch",
+    "pushLabel": "Push label",
+    "showPushStatus": "Show push status helper text",
+    "autoSyncPush": "Automatically sync existing browser push subscription"
+  },
+  "placeholder": {
+    "name": "Name",
+    "pushLabel": "Push Notifications"
+  },
+  "placement": {
+    "group": "In group",
+    "appbar": "App bar (top-right)"
+  },
+  "errors": {
+    "missingUiBase": "No Dashboard 2.0 ui-base configured for app bar placement",
+    "missingGroup": "No Dashboard 2.0 group configured"
+  }
+}

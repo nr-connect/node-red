@@ -1,0 +1,64 @@
+{
+  "label": {
+    "name": "Naam",
+    "title": "Titel",
+    "body": "Bericht",
+    "recipients": "Ontvangers",
+    "emails": "E-mailadressen",
+    "pageScope": "Paginabereik",
+    "clickUrl": "Klik-URL",
+    "replaceTag": "Vervangingslabel",
+    "urgency": "Urgentie",
+    "requireInteraction": "Klik of sluiten door gebruiker vereisen"
+  },
+  "placeholder": {
+    "name": "Naam",
+    "title": "Node-RED Melding (of msg.topic)",
+    "body": "Meldingsbericht",
+    "emails": "alice@example.com, bob@example.com",
+    "clickUrl": "/dashboard/hvac (standaard: Paginabereik)",
+    "replaceTag": "bijv. hvac-alarm (optioneel)"
+  },
+  "hint": {
+    "emails": "Scheid meerdere adressen met komma's of puntkomma's.",
+    "pageDefault": "Optioneel: beperkt bezorging tot gebruikers die deze pagina mogen zien en opent deze bij klikken.",
+    "pageNoPages": "Nog geen Dashboard 2.0-pagina's gesynchroniseerd. Deploy een Dashboard 2.0-pagina om per pagina te filteren.",
+    "pageOffline": "Kon Dashboard 2.0-pagina's niet laden (NR Connect is mogelijk offline).",
+    "clickUrl": "Dashboardpad dat wordt geopend wanneer op de melding wordt geklikt.",
+    "replaceTag": "Nieuwe meldingen met hetzelfde label vervangen oudere ongelezen meldingen.",
+    "requireInteraction": "Houdt de melding op het scherm totdat deze wordt gesloten (indien ondersteund door browser/OS)."
+  },
+  "target": {
+    "all": "Alle instantie-leden",
+    "admins": "Alleen admins & eigenaar",
+    "emails": "Specifieke e-mailadressen"
+  },
+  "urgency": {
+    "normal": "Normaal (standaard)",
+    "high": "Hoog (direct bezorgen)",
+    "low": "Laag (batterijvriendelijk)",
+    "veryLow": "Zeer laag (alleen achtergrond)"
+  },
+  "page": {
+    "any": "Elke pagina (geen beperking)",
+    "untitled": "Naamloze pagina",
+    "idFallback": "Pagina-ID: __id__"
+  },
+  "advanced": {
+    "toggle": "Geavanceerde opties"
+  },
+  "status": {
+    "notConnected": "niet verbonden",
+    "ready": "gereed",
+    "sending": "verzenden...",
+    "noRecipients": "geen ontvanger-e-mails",
+    "sentOne": "verzonden (1 apparaat)",
+    "sentMany": "verzonden (__count__ apparaten)",
+    "noActiveDevices": "0 actieve apparaten",
+    "sendFailed": "verzenden mislukt"
+  },
+  "errors": {
+    "notConnected": "NR Connect is niet verbonden met het portaal",
+    "emptyBody": "Meldingstekst mag niet leeg zijn"
+  }
+}

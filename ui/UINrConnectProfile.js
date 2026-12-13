@@ -1,4 +1,5 @@
 import { h, nextTick, resolveComponent, Teleport } from "vue";
+import { createWidgetTranslator, resolveWidgetLocale } from "./i18n/index.js";
 
 const STYLE_TAG_ID = "ui-nr-connect-profile-styles";
 const FIREBASE_SDK_VERSION = "13.3.0";
@@ -8,8 +9,6 @@ const PUSH_SYNC_TTL_MS = 12 * 60 * 60 * 1000;
 const SIGN_OUT_UNREGISTER_TIMEOUT_MS = 1500;
 const SIGN_OUT_REQUEST_TIMEOUT_MS = 4000;
 const SESSION_RECOVERY_COOLDOWN_MS = 15 * 1000;
-const BLOCKED_STATUS_MESSAGE =
-  "Notifications blocked in browser settings — allow in site settings";
 
 const profileCache = new Map();
 const profileInFlight = new Map();
@@ -370,15 +369,25 @@ export default {
       pushState: false,
       pushEnabled: false,
       pushLoading: false,
-      pushStatus: "",
+      pushStatusKey: null,
+      pushStatusRaw: "",
       currentToken: null,
       signingOut: false,
     };
   },
   computed: {
+    locale() {
+      return resolveWidgetLocale(this.props?.locale);
+    },
+    pushStatus() {
+      if (this.pushStatusKey) {
+        return this.tw(this.pushStatusKey);
+      }
+      return this.pushStatusRaw || "";
+    },
     displayName() {
-      if (this.loadError) return "Profile unavailable";
-      return this.user?.name || this.user?.email || "Local access";
+      if (this.loadError) return this.tw("account.unavailable");
+      return this.user?.name || this.user?.email || this.tw("account.localAccess");
     },
     initials() {
       return getInitials(this.user?.name, this.user?.email);
@@ -412,6 +421,10 @@ export default {
     roleLabel() {
       const role = this.user?.role;
       if (typeof role !== "string" || !role) return "";
+      const normalized = role.trim().toLowerCase();
+      if (normalized === "admin" || normalized === "operator" || normalized === "viewer") {
+        return this.tw(`roles.${normalized}`);
+      }
       return role.charAt(0).toUpperCase() + role.slice(1);
     },
     pushFeatureEnabled() {
@@ -423,7 +436,11 @@ export default {
       return this.pushConfigured === true;
     },
     pushLabel() {
-      return this.props.pushLabel || "Push Notifications";
+      const custom = typeof this.props.pushLabel === "string" ? this.props.pushLabel.trim() : "";
+      if (!custom || custom === "Push Notifications") {
+        return this.tw("push.defaultLabel");
+      }
+      return this.props.pushLabel;
     },
     displayedPushStatus() {
       return this.props.showPushStatus !== false ? this.pushStatus : "";
@@ -433,16 +450,16 @@ export default {
       if (typeof Notification !== "undefined" && Notification.permission === "denied") {
         return true;
       }
-      return this.pushStatus === BLOCKED_STATUS_MESSAGE;
+      return this.pushStatusKey === "push.statusBlocked";
     },
     pushBellIcon() {
       if (this.pushBlocked) return "mdi-bell-off-outline";
       return this.pushState ? "mdi-bell-ring" : "mdi-bell-outline";
     },
     pushPillText() {
-      if (!this.pushSupported) return "N/A";
-      if (this.pushBlocked) return "Blocked";
-      return this.pushState ? "On" : "Off";
+      if (!this.pushSupported) return this.tw("push.pills.na");
+      if (this.pushBlocked) return this.tw("push.pills.blocked");
+      return this.pushState ? this.tw("push.pills.on") : this.tw("push.pills.off");
     },
   },
   async mounted() {
@@ -483,6 +500,22 @@ export default {
     }
   },
   methods: {
+    tw(key, vars) {
+      return createWidgetTranslator(this.locale)(key, vars);
+    },
+    setPushStatusKey(key) {
+      this.pushStatusKey = key;
+      this.pushStatusRaw = "";
+    },
+    setPushStatusError(err, fallbackKey) {
+      const raw = err && typeof err.message === "string" ? err.message.trim() : "";
+      if (raw) {
+        this.pushStatusKey = null;
+        this.pushStatusRaw = raw;
+      } else {
+        this.setPushStatusKey(fallbackKey);
+      }
+    },
     resolveBasePath() {
       const socketPath = this.$store?.state?.setup?.setup?.socketio?.path;
       if (typeof socketPath === "string" && socketPath.includes("/socket.io")) {
@@ -604,7 +637,7 @@ export default {
       const { appMod, msgMod } = await this.loadFirebaseModules();
       const supported = await msgMod.isSupported();
       if (!supported) {
-        throw new Error("Push notifications are not supported in this browser");
+        throw new Error(this.tw("push.statusUnsupported"));
       }
 
       const existing = appMod
@@ -651,7 +684,7 @@ export default {
             return;
           }
           const timer = setTimeout(() => {
-            reject(new Error("Push notification setup timed out"));
+            reject(new Error(this.tw("push.statusSetupTimedOut")));
           }, 10000);
           worker.addEventListener("statechange", () => {
             if (worker.state === "activated") {
@@ -659,7 +692,7 @@ export default {
               resolve();
             } else if (worker.state === "redundant") {
               clearTimeout(timer);
-              reject(new Error("Push notification setup failed"));
+              reject(new Error(this.tw("push.statusSetupFailed")));
             }
           });
         });
@@ -691,7 +724,7 @@ export default {
         if (this.isUnmounted) return false;
         this.pushConfigLoaded = false;
         this.pushConfigured = false;
-        this.pushStatus = "Unable to load push configuration";
+        this.setPushStatusKey("push.statusConfigLoadFailed");
         return false;
       }
     },
@@ -701,7 +734,7 @@ export default {
       if (!window.isSecureContext) {
         this.pushSupported = false;
         this.pushEnabled = false;
-        this.pushStatus = "Push notifications require HTTPS";
+        this.setPushStatusKey("push.statusHttpsRequired");
         return;
       }
       if (
@@ -711,14 +744,14 @@ export default {
       ) {
         this.pushSupported = false;
         this.pushEnabled = false;
-        this.pushStatus = "Push notifications are not supported in this browser";
+        this.setPushStatusKey("push.statusUnsupported");
         return;
       }
 
       this.pushSupported = true;
 
       if (Notification.permission === "denied") {
-        this.pushStatus = BLOCKED_STATUS_MESSAGE;
+        this.setPushStatusKey("push.statusBlocked");
         this.pushState = false;
         this.pushEnabled = true;
         void this.watchPermissionChanges();
@@ -748,7 +781,7 @@ export default {
             this.attachForegroundListener(msgMod, messaging);
             this.pushEnabled = true;
             this.pushState = true;
-            this.pushStatus = "Subscribed for push alerts";
+            this.setPushStatusKey("push.statusSubscribed");
             void this.watchPermissionChanges();
 
             if (this.props.autoSyncPush !== false) {
@@ -777,7 +810,7 @@ export default {
             if (this.isUnmounted) return;
             this.pushState = false;
             this.pushEnabled = true;
-            this.pushStatus = err?.message || "Push initialization failed";
+            this.setPushStatusError(err, "push.statusInitFailed");
           }
           return;
         }
@@ -785,7 +818,7 @@ export default {
 
       // Not currently subscribed: defer Firebase SDK + SW registration until the user toggles ON.
       this.pushState = false;
-      this.pushStatus = "Off — toggle to enable push alerts";
+      this.setPushStatusKey("push.statusOff");
       if (this.props.placement !== "appbar") {
         const configured = await this.ensurePushConfigLoaded();
         if (this.isUnmounted || !configured) return;
@@ -800,10 +833,11 @@ export default {
         if (this.isUnmounted || !configured) return;
         this.pushEnabled = true;
         if (!this.pushStatus) {
-          this.pushStatus =
+          this.setPushStatusKey(
             Notification.permission === "denied"
-              ? BLOCKED_STATUS_MESSAGE
-              : "Off — toggle to enable push alerts";
+              ? "push.statusBlocked"
+              : "push.statusOff"
+          );
         }
         void this.watchPermissionChanges();
       }
@@ -825,7 +859,9 @@ export default {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data?.error || `Server returned HTTP ${res.status}`);
+        throw new Error(
+          data?.error || this.tw("push.serverReturnedHttp", { status: res.status })
+        );
       }
       return data;
     },
@@ -855,9 +891,9 @@ export default {
         this.pushState = false;
         this.currentToken = null;
         clearPushSyncCache(this.basePath);
-        this.pushStatus = BLOCKED_STATUS_MESSAGE;
+        this.setPushStatusKey("push.statusBlocked");
       } else if (!this.pushState) {
-        this.pushStatus = "Off — toggle to enable push alerts";
+        this.setPushStatusKey("push.statusOff");
       }
     },
     async unregisterCurrentBrowserPush() {
@@ -905,7 +941,7 @@ export default {
           typeof Notification.requestPermission !== "function"
         ) {
           this.pushState = false;
-          this.pushStatus = "Push notifications are not supported in this browser";
+          this.setPushStatusKey("push.statusUnsupported");
           return;
         }
         permissionPromise = requestNotificationPermission();
@@ -913,9 +949,9 @@ export default {
 
       this.pushLoading = true;
       this.pushEnabled = false;
-      this.pushStatus = wantsEnable
-        ? "Requesting notification permission..."
-        : "Updating push subscription...";
+      this.setPushStatusKey(
+        wantsEnable ? "push.statusRequesting" : "push.statusUpdating"
+      );
 
       try {
         if (wantsEnable) {
@@ -923,10 +959,9 @@ export default {
           if (this.isUnmounted) return;
           if (permission !== "granted") {
             this.pushState = false;
-            this.pushStatus =
-              permission === "denied"
-                ? BLOCKED_STATUS_MESSAGE
-                : "Permission prompt dismissed";
+            this.setPushStatusKey(
+              permission === "denied" ? "push.statusBlocked" : "push.statusDismissed"
+            );
             return;
           }
         }
@@ -934,7 +969,7 @@ export default {
         const configured = await this.ensurePushConfigLoaded();
         if (this.isUnmounted) return;
         if (!configured) {
-          throw new Error("Push notifications are not configured on the portal");
+          throw new Error(this.tw("push.statusNotConfigured"));
         }
 
         if (wantsEnable) {
@@ -950,7 +985,7 @@ export default {
           });
           if (this.isUnmounted) return;
           if (!token) {
-            throw new Error("Could not register this browser for push notifications");
+            throw new Error(this.tw("push.statusRegisterFailed"));
           }
 
           await this.syncTokenWithServer(token, "POST");
@@ -958,19 +993,19 @@ export default {
           writePushSyncCache(this.basePath, token, this.user?.email || "");
           this.currentToken = token;
           this.pushState = true;
-          this.pushStatus = "Subscribed for push alerts";
+          this.setPushStatusKey("push.statusSubscribed");
           this.send({ topic: "push_subscribed", payload: { subscribed: true } });
         } else {
           await this.unregisterCurrentBrowserPush();
           if (this.isUnmounted) return;
           this.pushState = false;
-          this.pushStatus = "Unsubscribed from push alerts";
+          this.setPushStatusKey("push.statusUnsubscribed");
           this.send({ topic: "push_unsubscribed", payload: { subscribed: false } });
         }
       } catch (err) {
         if (this.isUnmounted) return;
         this.pushState = !wantsEnable;
-        this.pushStatus = err?.message || "Failed to update push subscription";
+        this.setPushStatusError(err, "push.statusUpdateFailed");
       } finally {
         if (!this.isUnmounted) {
           this.pushLoading = false;
@@ -1290,10 +1325,12 @@ export default {
 
       if (this.loadError) {
         items.push(
-          h("div", { class: "nrc-profile-local" }, "Could not load account details")
+          h("div", { class: "nrc-profile-local" }, this.tw("account.loadError"))
         );
       } else if (this.local && !this.user) {
-        items.push(h("div", { class: "nrc-profile-local" }, "Direct connection"));
+        items.push(
+          h("div", { class: "nrc-profile-local" }, this.tw("account.directConnection"))
+        );
       }
 
       return items;
@@ -1369,7 +1406,7 @@ export default {
           class: "nrc-profile-signout",
           onClick: (e) => this.onSignOutClick(e),
         },
-        () => "Sign out"
+        () => this.tw("account.buttons.signOut")
       );
     },
   },
@@ -1423,7 +1460,7 @@ export default {
                 ...act,
                 icon: true,
                 variant: "text",
-                "aria-label": `Account: ${this.displayName}`,
+                "aria-label": this.tw("account.triggerAria", { name: this.displayName }),
                 class: "nrc-profile-trigger",
               },
               () => this.renderAvatar(32)
