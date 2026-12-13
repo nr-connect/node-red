@@ -5,6 +5,13 @@ All notable changes to `@nr-connect/node-red` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-13
+
+### Added
+- Added Tier 1 localization (`en-US`, `de`, `fr`, `it`, `nl`) across the NR Connect Node-RED sidebar, `nr-connect-notify` and `ui-nr-connect-profile` node editors, and localized Node-RED HTML help docs.
+- Added Tier 1 localization (`en`, `de`, `fr`, `it`, `nl`) for the FlowFuse Dashboard 2.0 profile widget (`ui-nr-connect-profile`), following the user's `__nr_connect_locale` cookie and browser language preferences.
+- Added structured `errorCode` responses on `/nr-connect/*` admin routes so sidebar error banners render in the user's selected Node-RED editor language.
+
 ## [1.2.1] - 2026-12-12
 
 ### Security
