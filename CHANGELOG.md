@@ -5,6 +5,11 @@ All notable changes to `@nr-connect/node-red` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.2] - 2026-12-15
+
+### Fixed
+- Kept connector download stall/total timers and `connect()` grace timers referenced until cleared in `finally`, preventing premature event-loop exit on Node 22.
+
 ## [1.3.1] - 2026-12-15
 
 ### Fixed
