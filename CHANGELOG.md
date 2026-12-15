@@ -5,6 +5,18 @@ All notable changes to `@nr-connect/node-red` are documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.1] - 2026-12-15
+
+### Fixed
+- Increased the connector `--version` verification probe timeout to 30 seconds (async, non-blocking) and sync probe timeouts to 15 seconds so slower 32-bit ARM devices (such as Victron Cerbo GX / Venus OS and older Raspberry Pi models) reliably pass startup checks without blocking the Node-RED event loop.
+- Streamed connector downloads directly to disk while computing SHA-256 checksums incrementally to avoid ~75 MB peak memory buffering on RAM-constrained devices.
+- Replaced the fixed 2-minute download timeout with a 60-second inactivity/stall timeout and a 15-minute overall ceiling, and bumped portal check-in timeout to 30 seconds for slow or high-latency connections.
+- Prevented immediate duplicate connector downloads on startup failure and added exponential backoff (15 min up to 6 h cap) for automatic periodic retries on metered connections, while keeping manual **Check in now** immediate.
+- Added a 15-second grace window to `POST /nr-connect/connect` so reverse-proxied setups (such as nginx's 60-second proxy timeout) return cleanly in `"preparing"` state and finish starting the connector in the background via live sidebar updates.
+
+### Added
+- Included a sanitized `connectorError` field and detailed probe failure reasons in **Copy diagnostics** (`GET /nr-connect/diagnostics`) to simplify troubleshooting without SSH log access.
+
 ## [1.3.0] - 2026-12-13
 
 ### Added

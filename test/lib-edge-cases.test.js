@@ -1836,3 +1836,299 @@ test("security & reliability regressions: spoofing, PII scrubbing, reverse proxy
     fs.rmSync(tmpDir, { recursive: true, force: true });
   }
 });
+
+test("binaryManager slow/stalled network resilience: streaming SHA-256, idle vs total timeout, and async probe diagnostics", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nr-bin-net-"));
+  const silentLogger = { info() {}, warn() {}, error() {} };
+  const payload = Buffer.from("#!/bin/sh\necho cloudflared version 2026.12.0\n", "utf8");
+  const payloadSha = crypto.createHash("sha256").update(payload).digest("hex");
+  const testManifest = {
+    version: "2026.12.0",
+    baseUrl: "https://github.com/cloudflare/cloudflared/releases/download/2026.12.0",
+    assets: {
+      "linux-x64": {
+        filename: "cloudflared-linux-amd64",
+        binName: "cloudflared",
+        isTgz: false,
+        sha256: payloadSha,
+      },
+    },
+  };
+
+  function makeChunkedResponse(chunks, delayMs, signal, hangAfterFirst = false) {
+    let idx = 0;
+    const stream = new ReadableStream({
+      pull(controller) {
+        return new Promise((resolve) => {
+          if (idx >= chunks.length) {
+            controller.close();
+            resolve();
+            return;
+          }
+          if (hangAfterFirst && idx >= 1) {
+            const onAbort = () => {
+              controller.error(signal?.reason || new Error("Aborted"));
+              resolve();
+            };
+            if (signal?.aborted) {
+              onAbort();
+              return;
+            }
+            signal?.addEventListener("abort", onAbort, { once: true });
+            return;
+          }
+          const timer = setTimeout(() => {
+            if (signal?.aborted) {
+              controller.error(signal.reason || new Error("Aborted"));
+              resolve();
+              return;
+            }
+            controller.enqueue(chunks[idx]);
+            idx += 1;
+            resolve();
+          }, delayMs);
+          signal?.addEventListener(
+            "abort",
+            () => {
+              clearTimeout(timer);
+              controller.error(signal.reason || new Error("Aborted"));
+              resolve();
+            },
+            { once: true }
+          );
+        });
+      },
+    });
+    return new Response(stream, { status: 200 });
+  }
+
+  try {
+    // 1. Slow-but-steady multi-chunk download exceeding idleTimeoutMs in total (4 * 45ms = 180ms > 120ms) succeeds
+    const parts = [
+      payload.subarray(0, 10),
+      payload.subarray(10, 20),
+      payload.subarray(20, 30),
+      payload.subarray(30),
+    ];
+    const staged = await downloadAndStageBinary(tmpDir, silentLogger, {
+      platform: "linux",
+      arch: "x64",
+      manifest: testManifest,
+      idleTimeoutMs: 120,
+      timeoutMs: 2000,
+      fetchImpl: async (_url, init) => makeChunkedResponse(parts, 45, init?.signal, false),
+      execFileImpl: (_bin, _args, _opts, cb) => cb(null, "cloudflared version 2026.12.0\n", ""),
+    });
+    assert.equal(staged.version, "2026.12.0");
+    assert.equal(staged.sha256, payloadSha);
+    assert.deepEqual(fs.readFileSync(staged.stagedPath), payload);
+    fs.rmSync(staged.stagingDir, { recursive: true, force: true });
+
+    // 2. Stalled stream aborts after idleTimeoutMs and cleans up staging directory
+    await assert.rejects(
+      () =>
+        downloadAndStageBinary(tmpDir, silentLogger, {
+          platform: "linux",
+          arch: "x64",
+          manifest: testManifest,
+          idleTimeoutMs: 80,
+          timeoutMs: 2000,
+          smokeCheck: false,
+          fetchImpl: async (_url, init) => makeChunkedResponse(parts, 10, init?.signal, true),
+        }),
+      /stalled/i
+    );
+
+    // 3. Hard ceiling timeoutMs aborts even if chunks keep trickling in
+    const trickleParts = Array.from({ length: 10 }, () => Buffer.from("aaaa"));
+    await assert.rejects(
+      () =>
+        downloadAndStageBinary(tmpDir, silentLogger, {
+          platform: "linux",
+          arch: "x64",
+          manifest: testManifest,
+          idleTimeoutMs: 500,
+          timeoutMs: 100,
+          smokeCheck: false,
+          fetchImpl: async (_url, init) => makeChunkedResponse(trickleParts, 35, init?.signal, false),
+        }),
+      /timed out/i
+    );
+
+    // 4. Async probeBinaryVersion surfaces ETIMEDOUT and EACCES in smoke-check error
+    await assert.rejects(
+      () =>
+        downloadAndStageBinary(tmpDir, silentLogger, {
+          platform: "linux",
+          arch: "x64",
+          manifest: testManifest,
+          probeTimeoutMs: 250,
+          fetchImpl: async () => new Response(payload, { status: 200 }),
+          execFileImpl: (_bin, _args, _opts, cb) => {
+            const err = new Error("Command failed");
+            err.killed = true;
+            cb(err, "", "");
+          },
+        }),
+      /smoke check.*timed out after 250ms/i
+    );
+
+    await assert.rejects(
+      () =>
+        downloadAndStageBinary(tmpDir, silentLogger, {
+          platform: "linux",
+          arch: "x64",
+          manifest: testManifest,
+          fetchImpl: async () => new Response(payload, { status: 200 }),
+          execFileImpl: (_bin, _args, _opts, cb) => {
+            const err = new Error("spawn EACCES");
+            err.code = "EACCES";
+            cb(err, "", "");
+          },
+        }),
+      /smoke check.*EACCES/i
+    );
+
+    const remainingStaging = fs
+      .readdirSync(path.join(tmpDir, "bin"))
+      .filter((n) => n.startsWith(".staging-"));
+    assert.deepEqual(remainingStaging, []);
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
+
+test("connectionManager slow/metered network hardening: diagnostics connectorError, no startup double-download, backoff + manual bypass, and connect grace", async () => {
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "nr-mgr-net-"));
+  const token = encodeCompositeToken({
+    tunnelId: "inst_net01",
+    cfTunnelToken: "cf_net",
+    sharedSecret: "sec_net",
+    apiUrl: "https://app.nr-connect.com",
+  });
+  fs.writeFileSync(
+    path.join(tmpDir, ".nr-connect.json"),
+    JSON.stringify({ rawToken: token, requireSecureAccess: false })
+  );
+
+  try {
+    let fakeNow = 100000;
+    let ensureCalls = 0;
+    let shouldFailEnsure = true;
+    let daemonSpawns = 0;
+
+    const mgr = createConnectionManager({
+      RED: { version: () => "4.1.18", log: {}, comms: { publish() {} }, nodes: { eachNode() {} } },
+      userDir: tmpDir,
+      heartbeatIntervalMs: 60 * 60 * 1000,
+      nowMs: () => fakeNow,
+      connectorRetryBaseDelayMs: 1000,
+      ensureBinary: async () => {
+        ensureCalls += 1;
+        if (shouldFailEnsure) {
+          throw new Error(
+            "cloudflared failed downloading https://github.com/cloudflare/cloudflared/releases/download/2026.12.0/cloudflared-linux-arm: timed out"
+          );
+        }
+        return "/tmp/cloudflared";
+      },
+      spawnDaemon: (opts) => {
+        daemonSpawns += 1;
+        opts.onStatusChange({ state: "connected" });
+        return { stop() {} };
+      },
+      syncPortal: async () => ({
+        ok: true,
+        pagesCount: 0,
+        response: { ok: true, requireSecureAccess: false },
+      }),
+    });
+
+    // 1. Boot failure does NOT immediately re-download during performSync("startup"), and records sanitized connectorError
+    await mgr.init();
+    assert.equal(ensureCalls, 1);
+    const diagBoot = mgr.getDiagnostics();
+    assert.equal(diagBoot.connectorState, "error");
+    assert.ok(diagBoot.connectorError && diagBoot.connectorError.includes("timed out"));
+    assert.equal(/cloudflare|cloudflared|github\.com/i.test(diagBoot.connectorError), false);
+
+    // 2. First periodic sync is eligible immediately (failure #1 -> #2), then backoff (1000ms) gates next periodic sync
+    await mgr.performSync("periodic");
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(ensureCalls, 2);
+
+    await mgr.performSync("periodic");
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(ensureCalls, 2, "Backoff must suppress immediate second periodic retry");
+
+    // Advancing clock past 1000ms allows retry #3, which sets backoff to 2000ms
+    fakeNow += 1001;
+    await mgr.performSync("periodic");
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(ensureCalls, 3);
+
+    fakeNow += 1500;
+    await mgr.performSync("periodic");
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(ensureCalls, 3, "Doubled 2000ms backoff must still suppress retry at +1500ms");
+
+    // 3. Manual checkInNow() bypasses backoff and clears connectorError on recovery
+    shouldFailEnsure = false;
+    await mgr.checkInNow();
+    await new Promise((r) => setTimeout(r, 15));
+    assert.equal(ensureCalls, 4);
+    assert.equal(daemonSpawns, 1);
+    assert.equal(mgr.getStatus().connector, "connected");
+    assert.equal(mgr.getDiagnostics().connectorError, null);
+    mgr.stop();
+
+    // 4. connect() returns within grace window with connector="preparing" when binary download is slow
+    const commsPayloads = [];
+    let releaseDownload;
+    const tmpDir2 = fs.mkdtempSync(path.join(os.tmpdir(), "nr-mgr-grace-"));
+    try {
+      const slowMgr = createConnectionManager({
+        RED: {
+          version: () => "4.1.18",
+          log: {},
+          comms: { publish(_topic, data) { commsPayloads.push(data); } },
+          nodes: { eachNode() {} },
+        },
+        userDir: tmpDir2,
+        heartbeatIntervalMs: 60 * 60 * 1000,
+        connectStartGraceMs: 30,
+        ensureBinary: () =>
+          new Promise((resolve) => {
+            releaseDownload = () => resolve("/tmp/cloudflared");
+          }),
+        spawnDaemon: (opts) => {
+          opts.onStatusChange({ state: "connecting" });
+          return { stop() {} };
+        },
+        syncPortal: async () => ({
+          ok: true,
+          pagesCount: 0,
+          response: { ok: true, requireSecureAccess: false, name: "Cerbo", url: "https://cerbo.nr-connect.com" },
+        }),
+      });
+
+      const t0 = Date.now();
+      const outcome = await slowMgr.connect(token);
+      const elapsed = Date.now() - t0;
+      assert.equal(outcome.status, 200);
+      assert.equal(outcome.body.connected, true);
+      assert.equal(outcome.body.connector, "preparing");
+      assert.ok(elapsed < 500, `Expected connect() to return after ~30ms grace, took ${elapsed}ms`);
+
+      releaseDownload();
+      await new Promise((r) => setTimeout(r, 20));
+      assert.equal(slowMgr.getStatus().connector, "connecting");
+      assert.ok(commsPayloads.some((p) => p.connector === "connecting"));
+      slowMgr.stop();
+    } finally {
+      fs.rmSync(tmpDir2, { recursive: true, force: true });
+    }
+  } finally {
+    fs.rmSync(tmpDir, { recursive: true, force: true });
+  }
+});
