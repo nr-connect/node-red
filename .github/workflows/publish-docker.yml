@@ -27,6 +27,8 @@ on:
         type: string
         default: ""
 
+permissions: {}
+
 concurrency:
   group: publish-docker
   cancel-in-progress: false
@@ -46,14 +48,16 @@ jobs:
 
     steps:
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v3
+        uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
       - name: Check for upstream Node-RED, npm plugin, or cloudflared update
         id: check
@@ -63,6 +67,11 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
           INPUT_FORCE: ${{ inputs.force }}
         run: |
+          if ! [[ "${NODE_RED_VERSION}" =~ ^(latest|[0-9]+(\.[0-9]+){0,2}(-[0-9A-Za-z.-]+)?)$ ]]; then
+            echo "::error::Invalid node_red_version format: ${NODE_RED_VERSION}"
+            exit 1
+          fi
+
           if [ -n "${INPUT_PLUGIN_VERSION}" ]; then
             PLUGIN_VERSION="${INPUT_PLUGIN_VERSION}"
           elif [ -n "${PAYLOAD_PLUGIN_VERSION}" ]; then
@@ -71,8 +80,8 @@ jobs:
             PLUGIN_VERSION=$(npm view @nr-connect/node-red version)
           fi
 
-          if [ -z "${PLUGIN_VERSION}" ]; then
-            echo "::error::Could not resolve @nr-connect/node-red version from npm."
+          if ! [[ "${PLUGIN_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid @nr-connect/node-red version format: ${PLUGIN_VERSION}"
             exit 1
           fi
 
@@ -83,8 +92,8 @@ jobs:
           fi
 
           CLOUDFLARED_VERSION=$(jq -r '.version // empty' "${MANIFEST_PATH}")
-          if [ -z "${CLOUDFLARED_VERSION}" ]; then
-            echo "::error::Could not resolve cloudflared version from ${MANIFEST_PATH}."
+          if ! [[ "${CLOUDFLARED_VERSION}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Invalid cloudflared version format in ${MANIFEST_PATH}: ${CLOUDFLARED_VERSION}"
             exit 1
           fi
           CONNECTOR_MANIFEST_B64=$(jq -c '.' "${MANIFEST_PATH}" | base64 -w 0)
@@ -188,16 +197,42 @@ jobs:
 
       - name: Set up QEMU
         if: steps.check.outputs.should_build == 'true'
-        uses: docker/setup-qemu-action@v3
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
 
       - name: Set up Docker Buildx
         if: steps.check.outputs.should_build == 'true'
-        uses: docker/setup-buildx-action@v3
+        uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+
+      - name: Build single-arch image for pre-push Trivy gate
+        if: steps.check.outputs.should_build == 'true'
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: docker
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          load: true
+          push: false
+          build-args: |
+            NODE_RED_VERSION=${{ env.NODE_RED_VERSION }}
+            PLUGIN_VERSION=${{ steps.check.outputs.plugin_version }}
+            CONNECTOR_MANIFEST_B64=${{ steps.check.outputs.connector_manifest_b64 }}
+          tags: nr-connect-prescan:local
+
+      - name: Pre-push vulnerability gate (Trivy CRITICAL)
+        if: steps.check.outputs.should_build == 'true'
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: "nr-connect-prescan:local"
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: "CRITICAL"
 
       - name: Build and push multi-arch Docker image
         id: build
         if: steps.check.outputs.should_build == 'true'
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: docker
           file: docker/Dockerfile
@@ -227,7 +262,7 @@ jobs:
 
       - name: Attest build provenance
         if: steps.check.outputs.should_build == 'true'
-        uses: actions/attest-build-provenance@v2
+        uses: actions/attest-build-provenance@e8998f949152b193b063cb0ec769d69d929409be # v2
         with:
           subject-name: ${{ env.DOCKER_IMAGE }}
           subject-digest: ${{ steps.build.outputs.digest }}
@@ -235,7 +270,7 @@ jobs:
 
       - name: Scan published image for vulnerabilities (Trivy)
         if: steps.check.outputs.should_build == 'true'
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: "${{ env.DOCKER_IMAGE }}@${{ steps.build.outputs.digest }}"
           format: "sarif"
@@ -247,6 +282,6 @@ jobs:
 
       - name: Upload Trivy SARIF to GitHub Security
         if: steps.check.outputs.should_build == 'true'
-        uses: github/codeql-action/upload-sarif@v3
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4
         with:
           sarif_file: "trivy-results.sarif"

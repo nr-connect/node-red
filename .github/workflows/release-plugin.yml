@@ -15,6 +15,8 @@ on:
         type: boolean
         default: false
 
+permissions: {}
+
 concurrency:
   group: release-plugin
   cancel-in-progress: false
@@ -27,9 +29,11 @@ jobs:
       id-token: write
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
           cache: "npm"
@@ -38,13 +42,17 @@ jobs:
         run: npm install -g npm@latest && npm --version
 
       - name: Install dependencies
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Validate package version and metadata
         id: meta
         run: |
           PKG_NAME=$(node -p "require('./package.json').name")
           PKG_VER=$(node -p "require('./package.json').version")
+          if ! [[ "${PKG_VER}" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Invalid package.json version format: ${PKG_VER}"
+            exit 1
+          fi
           echo "name=${PKG_NAME}" >> "$GITHUB_OUTPUT"
           echo "version=${PKG_VER}" >> "$GITHUB_OUTPUT"
           echo "Package: ${PKG_NAME}@${PKG_VER}"
@@ -56,6 +64,9 @@ jobs:
             fi
           fi
 
+      - name: Lint
+        run: npm run lint
+
       - name: Build Dashboard 2.0 widget bundle
         run: npm run build:ui
 
@@ -64,14 +75,17 @@ jobs:
 
       - name: Stage publish to npm (Trusted Publishing / OIDC)
         if: ${{ github.event_name != 'workflow_dispatch' || inputs.dry_run != true }}
+        env:
+          PKG_NAME: ${{ steps.meta.outputs.name }}
+          PKG_VERSION: ${{ steps.meta.outputs.version }}
         run: |
           npm stage publish --provenance --access public
 
           {
-            echo "### Staged \`${{ steps.meta.outputs.name }}@${{ steps.meta.outputs.version }}\` on npm"
+            echo "### Staged \`${PKG_NAME}@${PKG_VERSION}\` on npm"
             echo ""
-            echo "1. Approve the staged release on [npmjs.com](https://www.npmjs.com/package/${{ steps.meta.outputs.name }}) (or run \`npm stage list ${{ steps.meta.outputs.name }}\` and \`npm stage approve <stage-id>\`)."
-            echo "2. After approval goes live on npm, refresh the Node-RED Flow Library via **Actions → Release Node-RED Plugin → Run workflow** with \`dry_run: true\` and \`refresh_flow_library: true\` (or submit \`${{ steps.meta.outputs.name }}\` at https://flows.nodered.org/add/node)."
+            echo "1. Approve the staged release on [npmjs.com](https://www.npmjs.com/package/${PKG_NAME}) (or run \`npm stage list ${PKG_NAME}\` and \`npm stage approve <stage-id>\`)."
+            echo "2. After approval goes live on npm, refresh the Node-RED Flow Library via **Actions → Release Node-RED Plugin → Run workflow** with \`dry_run: true\` and \`refresh_flow_library: true\` (or submit \`${PKG_NAME}\` at https://flows.nodered.org/add/node)."
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Refresh Node-RED Flow Library (flows.nodered.org)
