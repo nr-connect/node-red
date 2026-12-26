@@ -83,7 +83,7 @@
   "license": "MIT",
   "devDependencies": {
     "@eslint/js": "^9.39.1",
-    "@flowfuse/node-red-dashboard": "1.36.1",
+    "@flowfuse/node-red-dashboard": "1.41.0",
     "@vue/test-utils": "^2.6.0",
     "eslint": "^9.39.1",
     "express": "^4.22.3",
