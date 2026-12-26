@@ -91,7 +91,7 @@
     "node-red": "^5.0.9",
     "node-red-node-test-helper": "^0.3.6",
     "vite": "^7.3.8",
-    "vitest": "^3.2.7",
+    "vitest": "^5.1.2",
     "vue": "^3.5.45"
   }
 }
