@@ -50,6 +50,15 @@ function parseEngineIoPayload(rawText) {
 }
 
 async function connectPollingClient(baseUrl, signFn) {
+  const setupRes = await fetch(`${baseUrl}/dashboard/_setup`, {
+    headers: signFn("GET", "/dashboard/_setup"),
+  });
+  let connectionToken = null;
+  if (setupRes.ok) {
+    const setupBody = await setupRes.json().catch(() => null);
+    connectionToken = setupBody?.socketio?.auth?.connectionToken || null;
+  }
+
   const openRes = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling`, {
     headers: signFn("GET", "/dashboard/socket.io/"),
   });
@@ -59,7 +68,11 @@ async function connectPollingClient(baseUrl, signFn) {
 
   const postRes = await fetch(
     `${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`,
-    { method: "POST", headers: signFn("POST", "/dashboard/socket.io/"), body: "40" }
+    {
+      method: "POST",
+      headers: signFn("POST", "/dashboard/socket.io/"),
+      body: connectionToken ? `40${JSON.stringify({ connectionToken })}` : "40",
+    }
   );
   assert.equal(postRes.status, 200);
 

@@ -1997,6 +1997,15 @@ test("Dashboard 2.0 integration: enforces page access on Socket.IO ui-config, li
   }
 
   async function connectPollingClient(baseUrl, signFn) {
+    const setupRes = await fetch(`${baseUrl}/dashboard/_setup`, {
+      headers: signFn("GET", "/dashboard/_setup"),
+    });
+    let connectionToken = null;
+    if (setupRes.ok) {
+      const setupBody = await setupRes.json().catch(() => null);
+      connectionToken = setupBody?.socketio?.auth?.connectionToken || null;
+    }
+
     const openRes = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling`, {
       headers: signFn("GET", "/dashboard/socket.io/"),
     });
@@ -2007,7 +2016,7 @@ test("Dashboard 2.0 integration: enforces page access on Socket.IO ui-config, li
     const postRes = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(sid)}`, {
       method: "POST",
       headers: signFn("POST", "/dashboard/socket.io/"),
-      body: "40",
+      body: connectionToken ? `40${JSON.stringify({ connectionToken })}` : "40",
     });
     assert.equal(postRes.status, 200);
 
@@ -2194,12 +2203,15 @@ test("Dashboard 2.0 integration: enforces page access on Socket.IO ui-config, li
       Date.now(),
       { tunnelId: "tun_d2_test", method: "POST", pathname: "/dashboard/socket.io/" }
     );
+    const badConnectionToken = baseNode.uiShared?.connectionTokens?.issue?.({}) || null;
     const badRes = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling`, { headers: badPollHeaders });
     const badSid = JSON.parse((await badRes.text()).slice(1)).sid;
     await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(badSid)}`, {
       method: "POST",
       headers: badPostHeaders,
-      body: "40",
+      body: badConnectionToken
+        ? `40${JSON.stringify({ connectionToken: badConnectionToken })}`
+        : "40",
     });
     const badPoll = await fetch(`${baseUrl}/dashboard/socket.io/?EIO=4&transport=polling&sid=${encodeURIComponent(badSid)}`, { headers: badPollHeaders });
     const badText = await badPoll.text();
