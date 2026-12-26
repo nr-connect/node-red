@@ -204,9 +204,10 @@ function createMiniJQuery({ onAjax } = {}) {
 function loadHtmlScripts(relPath) {
   const fullPath = path.resolve(__dirname, "..", relPath);
   const html = fs.readFileSync(fullPath, "utf8");
-  const scripts = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)].map((m) => ({
-    attrs: m[1],
-    body: m[2],
+  const doc = new window.DOMParser().parseFromString(html, "text/html");
+  const scripts = [...doc.querySelectorAll("script")].map((el) => ({
+    attrs: [...el.attributes].map((a) => `${a.name}="${a.value}"`).join(" "),
+    body: el.textContent || "",
   }));
   return { html, scripts };
 }
