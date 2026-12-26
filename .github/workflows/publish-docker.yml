@@ -85,6 +85,12 @@ jobs:
             exit 1
           fi
 
+          PLUGIN_INTEGRITY=$(npm view "@nr-connect/node-red@${PLUGIN_VERSION}" dist.integrity)
+          if ! [[ "${PLUGIN_INTEGRITY}" =~ ^sha512-[A-Za-z0-9+/=]+$ ]]; then
+            echo "::error::Invalid dist.integrity for @nr-connect/node-red@${PLUGIN_VERSION}: ${PLUGIN_INTEGRITY}"
+            exit 1
+          fi
+
           MANIFEST_PATH="lib/connectorManifest.json"
           if [ ! -f "${MANIFEST_PATH}" ]; then
             echo "::error::Missing connector manifest at ${MANIFEST_PATH}."
@@ -108,6 +114,7 @@ jobs:
           CURRENT_CLOUDFLARED=$(echo "${CURRENT_META}" | jq -r '.["linux/amd64"].config.Labels["io.nr-connect.cloudflared.version"] // empty' 2>/dev/null || true)
 
           echo "plugin_version=${PLUGIN_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "plugin_integrity=${PLUGIN_INTEGRITY}" >> "$GITHUB_OUTPUT"
           echo "cloudflared_version=${CLOUDFLARED_VERSION}" >> "$GITHUB_OUTPUT"
           echo "connector_manifest_b64=${CONNECTOR_MANIFEST_B64}" >> "$GITHUB_OUTPUT"
           echo "upstream_digest=${UPSTREAM_DIGEST}" >> "$GITHUB_OUTPUT"
@@ -214,7 +221,9 @@ jobs:
           push: false
           build-args: |
             NODE_RED_VERSION=${{ env.NODE_RED_VERSION }}
+            NODE_RED_DIGEST=${{ steps.check.outputs.upstream_digest }}
             PLUGIN_VERSION=${{ steps.check.outputs.plugin_version }}
+            PLUGIN_INTEGRITY=${{ steps.check.outputs.plugin_integrity }}
             CONNECTOR_MANIFEST_B64=${{ steps.check.outputs.connector_manifest_b64 }}
           tags: nr-connect-prescan:local
 
@@ -242,7 +251,9 @@ jobs:
           sbom: true
           build-args: |
             NODE_RED_VERSION=${{ env.NODE_RED_VERSION }}
+            NODE_RED_DIGEST=${{ steps.check.outputs.upstream_digest }}
             PLUGIN_VERSION=${{ steps.check.outputs.plugin_version }}
+            PLUGIN_INTEGRITY=${{ steps.check.outputs.plugin_integrity }}
             CONNECTOR_MANIFEST_B64=${{ steps.check.outputs.connector_manifest_b64 }}
           tags: ${{ steps.check.outputs.tags }}
           labels: |

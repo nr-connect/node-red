@@ -2299,7 +2299,6 @@ test("runtime logs & README: zero infrastructure disclosure", async () => {
   const infraPatterns = [
     /cloudflared/i,
     /cloudflare/i,
-    /github\.com\/cloudflare/i,
     /\bfirebase\b/i,
     /\btunnel\b/i,
     /\bworker\b/i,
@@ -2308,12 +2307,20 @@ test("runtime logs & README: zero infrastructure disclosure", async () => {
     /sharedSecret/i,
     /nrc_/i,
   ];
+  const infraSubstrings = ["github.com/cloudflare"];
+  function assertNoInfraDisclosure(text, targetLabel) {
+    for (const pat of infraPatterns) {
+      assert.equal(pat.test(text), false, `Banned pattern ${pat} matched ${targetLabel}`);
+    }
+    const lower = text.toLowerCase();
+    for (const sub of infraSubstrings) {
+      assert.equal(lower.includes(sub), false, `Banned substring "${sub}" matched ${targetLabel}`);
+    }
+  }
 
   // 1. Static check on published README.md
   const readme = fs.readFileSync(path.join(__dirname, "..", "README.md"), "utf8");
-  for (const pat of infraPatterns) {
-    assert.equal(pat.test(readme), false, `Banned pattern ${pat} matched README.md`);
-  }
+  assertNoInfraDisclosure(readme, "README.md");
 
   // 2. Static check on all logger.* / RED.log.* call literals across runtime JS files
   const rootDir = path.join(__dirname, "..");
@@ -2329,13 +2336,7 @@ test("runtime logs & README: zero infrastructure disclosure", async () => {
     let match;
     while ((match = logCallRe.exec(src)) !== null) {
       const argText = match[1];
-      for (const pat of infraPatterns) {
-        assert.equal(
-          pat.test(argText),
-          false,
-          `Banned pattern ${pat} matched log call in ${path.basename(filePath)}: ${argText.trim()}`
-        );
-      }
+      assertNoInfraDisclosure(argText, `log call in ${path.basename(filePath)}: ${argText.trim()}`);
     }
   }
 
@@ -2396,9 +2397,7 @@ test("runtime logs & README: zero infrastructure disclosure", async () => {
 
     assert.ok(capturedLogs.length >= 4, "Expected runtime log lines to be captured");
     for (const line of capturedLogs) {
-      for (const pat of infraPatterns) {
-        assert.equal(pat.test(line), false, `Banned pattern ${pat} matched emitted log: "${line}"`);
-      }
+      assertNoInfraDisclosure(line, `emitted log: "${line}"`);
     }
   } finally {
     fs.rmSync(tmpDir, { recursive: true, force: true });
